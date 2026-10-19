@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { MarketHeader } from "@/components/MarketHeader";
 import { BoardCard, type CardLayout } from "./BoardCard";
 import { CrashBanner } from "./CrashBanner";
 import { TvLoading, TvShell } from "./TvShell";
-import { decaySeconds, formatPrice, isCrashActive, pageSize, sortForMenu } from "@/lib/market";
+import { decaySeconds, formatPrice, isCrashActive, isPageSize, pageSize, sortForMenu } from "@/lib/market";
 import { useMarket, useServerNow } from "@/lib/use-market";
 
 /** Grid shape and card style for n cards, chosen so cards stay as large as possible. */
@@ -20,14 +21,19 @@ function gridFor(n: number): { cols: number; rows: number; layout: CardLayout } 
   return { cols: 4, rows: 4, layout: "dense" };
 }
 
-/** TV 1 and TV 2: the live menu, split between the two screens in admin. */
-export function PriceBoard({ screen }: { screen: 1 | 2 }) {
+/**
+ * TV 1 and TV 2: the live menu, split between the two screens in admin.
+ * screen "all" shows the whole menu on one display.
+ * Add ?per=12 (4, 6, 9, 12 or 16) to the address to override dishes per page for this screen only.
+ */
+export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
+  const perOverride = Number(useSearchParams().get("per"));
   const market = useMarket({ historyPoints: 30 });
   const now = useServerNow(market.serverOffset);
   const { settings } = market;
 
-  const items = sortForMenu(market.items.filter((i) => i.is_active && i.tv_screen === screen));
-  const perPage = pageSize(settings);
+  const items = sortForMenu(market.items.filter((i) => i.is_active && (screen === "all" || i.tv_screen === screen)));
+  const perPage = isPageSize(perOverride) ? perOverride : pageSize(settings);
   const pageCount = Math.max(1, Math.ceil(items.length / perPage));
   const [page, setPage] = useState(0);
   const current = page % pageCount;
@@ -47,7 +53,7 @@ export function PriceBoard({ screen }: { screen: 1 | 2 }) {
     <TvShell>
       <MarketHeader
         size="tv"
-        title={`Live Prices · Screen ${screen}`}
+        title={screen === "all" ? "Live Prices · Full Menu" : `Live Prices · Screen ${screen}`}
         settings={settings}
         connection={market.connection}
         now={now}
@@ -57,7 +63,7 @@ export function PriceBoard({ screen }: { screen: 1 | 2 }) {
       {!market.loaded ? (
         <TvLoading />
       ) : items.length === 0 ? (
-        <TvLoading label={`No dishes on screen ${screen} yet. Add them in admin.`} />
+        <TvLoading label={screen === "all" ? "No dishes on sale yet. Add them in admin." : `No dishes on screen ${screen} yet. Add them in admin.`} />
       ) : (
         <main className="relative min-h-0 flex-1 px-[3rem] py-[1.8rem]">
           <AnimatePresence mode="wait" initial={false}>

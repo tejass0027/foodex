@@ -13,6 +13,7 @@ It has three TV screens, a counter (cashier) screen, a kitchen screen and an adm
 | TV 1 | `/tv/1` | Live price board, first half of the menu |
 | TV 2 | `/tv/2` | Live price board, second half of the menu |
 | TV 3 | `/tv/3` | Lowest & highest prices right now, ticker tape, crash banner |
+| Full menu | `/tv/all` | Every dish on one screen (for a single TV or monitor) |
 | Counter | `/counter` | Cashier: takes orders, prints bills (staff password) |
 | Kitchen | `/kitchen` | Cooks: see orders by token number (staff password) |
 | Admin | `/admin` | You: menu, TV split, market controls, sales (admin password) |
@@ -129,6 +130,13 @@ On a 45" TV, prices stay readable from about this far:
 | 16 | 4 × 4 | ~2.5 m |
 
 Pick a bigger number when customers order close to the TVs, a smaller one when they read from across the room.
+
+**One screen with a different size?** Add `?per=` to that screen's address. For example,
+`/tv/1?per=16` shows 16 dishes per page on that screen only (choices: 4, 6, 9, 12, 16), whatever
+admin says. Handy for a smaller monitor that people look at from close by.
+
+**Only one TV or monitor?** Open `/tv/all` instead of `/tv/1` and `/tv/2`. It shows the whole menu
+on one screen, e.g. `/tv/all?per=16`.
 
 **Tip for a PC / laptop driving a TV:** start Chrome in kiosk mode so it opens full screen automatically:
 

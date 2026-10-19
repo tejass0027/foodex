@@ -1,7 +1,7 @@
 import { requireApiRole } from "@/lib/auth";
 import { jsonError, readJson } from "@/lib/api";
 import { getServerSupabase } from "@/lib/supabase/server";
-import { PAGE_SIZES } from "@/lib/market";
+import { isPageSize } from "@/lib/market";
 
 type Body = {
   action: "pause" | "resume" | "reset" | "crash" | "end-crash" | "demo-on" | "demo-off" | "settings";
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
         !inRange(s.decay_minutes, 1, 120) ||
         !inRange(s.gst_percent, 0, 28) ||
         !inRange(s.tv_rotate_seconds, 5, 120) ||
-        !(PAGE_SIZES as readonly unknown[]).includes(s.tv_page_size)
+        !isPageSize(s.tv_page_size)
       ) {
         return jsonError("Check the numbers: step ₹1–1000, drop every 1–120 min, GST 0–28%, TV pages 5–120 s, 4–16 dishes per page.");
       }

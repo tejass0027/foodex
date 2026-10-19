@@ -61,9 +61,12 @@ export function formatCountdown(totalSeconds: number): string {
 export const PAGE_SIZES = [4, 6, 9, 12, 16] as const;
 export const DEFAULT_PAGE_SIZE = 9;
 
+export function isPageSize(value: unknown): value is number {
+  return (PAGE_SIZES as readonly unknown[]).includes(value);
+}
+
 export function pageSize(settings: MarketSettings | null): number {
-  const size = settings?.tv_page_size;
-  return size && (PAGE_SIZES as readonly number[]).includes(size) ? size : DEFAULT_PAGE_SIZE;
+  return isPageSize(settings?.tv_page_size) ? settings.tv_page_size : DEFAULT_PAGE_SIZE;
 }
 
 export function sortForMenu(items: MenuItem[]): MenuItem[] {

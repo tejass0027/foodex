@@ -6,6 +6,7 @@ const SCREENS = [
   { href: "/tv/1", title: "TV 1", text: "Live price board, first half of the menu", tag: "TV" },
   { href: "/tv/2", title: "TV 2", text: "Live price board, second half of the menu", tag: "TV" },
   { href: "/tv/3", title: "TV 3", text: "Lowest & highest prices, ticker tape", tag: "TV" },
+  { href: "/tv/all", title: "Full menu", text: "Every dish on one screen, for a single TV or monitor", tag: "TV" },
   { href: "/counter", title: "Counter", text: "Take orders, lock prices, print bills", tag: "Staff" },
   { href: "/kitchen", title: "Kitchen", text: "Incoming orders by token number", tag: "Staff" },
   { href: "/admin", title: "Admin", text: "Menu, TV screens, market controls, sales", tag: "Admin" },
