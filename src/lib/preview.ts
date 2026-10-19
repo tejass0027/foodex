@@ -99,6 +99,7 @@ class PreviewMarket {
         demo_decay_seconds: DECAY_SECONDS,
         gst_percent: 5,
         tv_rotate_seconds: 15,
+        tv_page_size: 9,
         timezone: "Asia/Kolkata",
       },
     };

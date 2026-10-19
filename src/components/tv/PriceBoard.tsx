@@ -3,19 +3,21 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { MarketHeader } from "@/components/MarketHeader";
-import { BoardCard } from "./BoardCard";
+import { BoardCard, type CardLayout } from "./BoardCard";
 import { CrashBanner } from "./CrashBanner";
 import { TvLoading, TvShell } from "./TvShell";
-import { BOARD_PAGE_SIZE, decaySeconds, formatPrice, isCrashActive, sortForMenu } from "@/lib/market";
+import { decaySeconds, formatPrice, isCrashActive, pageSize, sortForMenu } from "@/lib/market";
 import { useMarket, useServerNow } from "@/lib/use-market";
 
-/** Grid shape for n cards, chosen so cards stay as large as possible. */
-function gridFor(n: number) {
-  if (n <= 2) return { cols: 2, rows: 1 };
-  if (n === 3) return { cols: 3, rows: 1 };
-  if (n === 4) return { cols: 2, rows: 2 };
-  if (n <= 6) return { cols: 3, rows: 2 };
-  return { cols: 3, rows: 3 };
+/** Grid shape and card style for n cards, chosen so cards stay as large as possible. */
+function gridFor(n: number): { cols: number; rows: number; layout: CardLayout } {
+  if (n <= 2) return { cols: 2, rows: 1, layout: "large" };
+  if (n === 3) return { cols: 3, rows: 1, layout: "large" };
+  if (n === 4) return { cols: 2, rows: 2, layout: "large" };
+  if (n <= 6) return { cols: 3, rows: 2, layout: "large" };
+  if (n <= 9) return { cols: 3, rows: 3, layout: "compact" };
+  if (n <= 12) return { cols: 4, rows: 3, layout: "narrow" };
+  return { cols: 4, rows: 4, layout: "dense" };
 }
 
 /** TV 1 and TV 2: the live menu, split between the two screens in admin. */
@@ -25,11 +27,12 @@ export function PriceBoard({ screen }: { screen: 1 | 2 }) {
   const { settings } = market;
 
   const items = sortForMenu(market.items.filter((i) => i.is_active && i.tv_screen === screen));
-  const pageCount = Math.max(1, Math.ceil(items.length / BOARD_PAGE_SIZE));
+  const perPage = pageSize(settings);
+  const pageCount = Math.max(1, Math.ceil(items.length / perPage));
   const [page, setPage] = useState(0);
   const current = page % pageCount;
-  const pageItems = items.slice(current * BOARD_PAGE_SIZE, (current + 1) * BOARD_PAGE_SIZE);
-  const { cols, rows } = gridFor(Math.min(items.length, BOARD_PAGE_SIZE));
+  const pageItems = items.slice(current * perPage, (current + 1) * perPage);
+  const { cols, rows, layout } = gridFor(Math.min(items.length, perPage));
 
   const rotateMs = (settings?.tv_rotate_seconds ?? 15) * 1000;
   useEffect(() => {
@@ -60,7 +63,7 @@ export function PriceBoard({ screen }: { screen: 1 | 2 }) {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={current}
-              className="grid h-full gap-[1.6rem]"
+              className={`grid h-full ${rows >= 4 ? "gap-[1.2rem]" : "gap-[1.6rem]"}`}
               style={{
                 gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
                 gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
@@ -77,7 +80,7 @@ export function PriceBoard({ screen }: { screen: 1 | 2 }) {
                   settings={settings}
                   now={now}
                   history={market.history.get(item.id) ?? []}
-                  compact={rows >= 3}
+                  layout={layout}
                 />
               ))}
             </motion.div>

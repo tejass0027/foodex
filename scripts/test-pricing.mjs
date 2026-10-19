@@ -307,3 +307,10 @@ test("demo mode uses a 1-minute price drop so the boards stay lively", async () 
   await q("select tick()");
   assert.equal(num((await item("Masala Dosa")).current_price), 85);
 });
+
+test("TV page size defaults to 9 and only allows 4, 6, 9, 12 or 16", async () => {
+  assert.equal((await one("select tv_page_size from settings")).tv_page_size, 9);
+  await q("update settings set tv_page_size = 16");
+  assert.equal((await one("select tv_page_size from settings")).tv_page_size, 16);
+  await expectError(q("update settings set tv_page_size = 10"), "check constraint");
+});

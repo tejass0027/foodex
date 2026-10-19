@@ -28,9 +28,13 @@ create table if not exists public.settings (
   demo_decay_seconds  integer      not null default 60,   -- faster market while demo mode is on
   gst_percent         numeric(5,2) not null default 5,
   tv_rotate_seconds   integer      not null default 15,
+  tv_page_size        integer      not null default 9 check (tv_page_size in (4, 6, 9, 12, 16)),
   timezone            text         not null default 'Asia/Kolkata',
   updated_at          timestamptz  not null default now()
 );
+-- Added after the first release; makes older databases match when this file is run again.
+alter table public.settings add column if not exists tv_page_size integer not null default 9
+  check (tv_page_size in (4, 6, 9, 12, 16));
 insert into public.settings (id) values (1) on conflict (id) do nothing;
 
 -- Internal bookkeeping for the scheduler (not visible to browsers).

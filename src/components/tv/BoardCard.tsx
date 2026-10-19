@@ -14,12 +14,24 @@ type Props = {
   settings: MarketSettings | null;
   now: number;
   history: PricePoint[];
-  /** Side-by-side layout for 3-row boards, where a photo on top would leave no room. */
-  compact?: boolean;
+  layout?: CardLayout;
 };
 
+/**
+ * "large": photo on top (up to 6 per screen).
+ * "compact" / "narrow" / "dense": photo beside the text for 3×3, 4×3 and 4×4 grids,
+ * where a photo on top would leave no room for the price.
+ */
+export type CardLayout = "large" | "compact" | "narrow" | "dense";
+
+const SIDE_STYLES = {
+  compact: { image: "aspect-square h-full", name: "line-clamp-2 text-[2.2rem]", price: "text-[4.8rem]", countdown: "text-[1.5rem]", gap: "gap-[1.3rem] p-[1rem]" },
+  narrow: { image: "h-full w-[38%]", name: "line-clamp-2 text-[2rem]", price: "text-[4.2rem]", countdown: "text-[1.4rem]", gap: "gap-[1.1rem] p-[0.9rem]" },
+  dense: { image: "h-full w-[33%]", name: "line-clamp-2 text-[1.75rem]", price: "text-[3.5rem]", countdown: "text-[1.35rem]", gap: "gap-[1rem] p-[0.8rem]" },
+} as const;
+
 /** One dish on the TV 1 / TV 2 price board. Text scales with the card width. */
-export function BoardCard({ item, settings, now, history, compact }: Props) {
+export function BoardCard({ item, settings, now, history, layout = "large" }: Props) {
   const change = priceChange(item);
   const flash = usePriceFlash(item.current_price);
   const tone = change.direction === "up" ? "text-up" : change.direction === "down" ? "text-down" : "text-text";
@@ -33,18 +45,32 @@ export function BoardCard({ item, settings, now, history, compact }: Props) {
     flash === "up" ? "border-up/70" : flash === "down" ? "border-down/70" : "border-line"
   }`;
 
-  if (compact) {
+  if (layout !== "large") {
+    const s = SIDE_STYLES[layout];
     return (
-      <div className={`${frame} items-center gap-[1.3rem] p-[1rem]`}>
+      <div className={`${frame} items-center ${s.gap}`}>
         <FlashOverlay flash={flash} price={item.current_price} />
-        <FoodImage src={item.image_url} name={item.name} className="aspect-square h-full shrink-0 rounded-[1.1rem]" />
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-[0.6rem]">
-          <h2 className="line-clamp-2 font-display text-[2.2rem] font-bold leading-[1.08] tracking-tight">{item.name}</h2>
-          <div className="flex items-center justify-between gap-[0.8rem]">
-            <RollingPrice value={item.current_price} className={`shrink-0 font-display text-[4.8rem] font-bold tracking-tight ${tone} ${glow}`} />
-            <CompactChange change={change} />
-          </div>
-          <DropCountdown item={item} settings={settings} now={now} className="text-[1.5rem]" />
+        <FoodImage src={item.image_url} name={item.name} className={`${s.image} shrink-0 rounded-[1rem]`} />
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-[0.5rem]">
+          <h2 className={`${s.name} font-display font-bold leading-[1.08] tracking-tight`}>{item.name}</h2>
+          {layout === "compact" && (
+            <div className="flex items-center justify-between gap-[0.8rem]">
+              <RollingPrice value={item.current_price} className={`shrink-0 font-display ${s.price} font-bold tracking-tight ${tone} ${glow}`} />
+              <CompactChange change={change} />
+            </div>
+          )}
+          {layout !== "compact" && (
+            <RollingPrice value={item.current_price} className={`font-display ${s.price} font-bold tracking-tight ${tone} ${glow}`} />
+          )}
+          {layout === "narrow" && <InlineChange change={change} />}
+          {layout === "dense" ? (
+            <div className={`flex items-center justify-between gap-[0.6rem] ${s.countdown}`}>
+              <InlineChange change={change} className="text-[1em]" />
+              <DropCountdown item={item} settings={settings} now={now} short />
+            </div>
+          ) : (
+            <DropCountdown item={item} settings={settings} now={now} className={s.countdown} />
+          )}
         </div>
       </div>
     );
@@ -113,6 +139,17 @@ function CompactChange({ change }: { change: ReturnType<typeof priceChange> }) {
       {direction === "up" ? "▲" : "▼"} {formatPrice(Math.abs(amount))}
       <br />
       <span className="opacity-85">{formatPercent(percent)}</span>
+    </span>
+  );
+}
+
+/** One-line change for the slimmest cards: "▲ ₹15 · 12.5%". */
+function InlineChange({ change, className = "text-[1.5rem]" }: { change: ReturnType<typeof priceChange>; className?: string }) {
+  const { direction, amount, percent } = change;
+  if (direction === "flat") return <span className={`whitespace-nowrap font-semibold text-muted ${className}`}>At usual price</span>;
+  return (
+    <span className={`tabular whitespace-nowrap font-display font-bold ${direction === "up" ? "text-up" : "text-down"} ${className}`}>
+      {direction === "up" ? "▲" : "▼"} {formatPrice(Math.abs(amount))} · {formatPercent(percent)}
     </span>
   );
 }

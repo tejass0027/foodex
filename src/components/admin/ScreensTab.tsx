@@ -2,7 +2,7 @@
 
 import { FoodImage } from "@/components/FoodImage";
 import { Button, Card } from "./ui";
-import { BOARD_PAGE_SIZE, formatPrice, sortForMenu, splitEvenly } from "@/lib/market";
+import { formatPrice, pageSize, sortForMenu, splitEvenly } from "@/lib/market";
 import type { MarketSettings, MenuItem } from "@/lib/types";
 import type { Run } from "./AdminApp";
 
@@ -59,7 +59,7 @@ export function ScreensTab({ items, settings, run }: { items: MenuItem[]; settin
         {([1, 2] as const).map((screen) => {
           const onScreen = active.filter((i) => i.tv_screen === screen);
           const other: 1 | 2 = screen === 1 ? 2 : 1;
-          const pages = Math.ceil(onScreen.length / BOARD_PAGE_SIZE);
+          const pages = Math.ceil(onScreen.length / pageSize(settings));
           const byCategory = groupBy(onScreen);
           return (
             <Card

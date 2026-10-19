@@ -7,24 +7,30 @@ export function DropCountdown({
   settings,
   now,
   className = "",
+  short = false,
 }: {
   item: MenuItem;
   settings: MarketSettings | null;
   now: number;
   className?: string;
+  /** Text only ("▼ 0:52" / "Lowest"), for the smallest cards. */
+  short?: boolean;
 }) {
   const status = dropStatus(item, settings, now || Date.parse(item.timer_started_at));
   const step = formatPrice(settings?.price_step ?? 5);
 
   if (status.kind !== "timer") {
-    const [text, color] =
+    const [text, shortText, color] =
       status.kind === "floor"
-        ? ["At lowest price", "text-down"]
+        ? ["At lowest price", "Lowest", "text-down"]
         : status.kind === "crash"
-          ? ["Crash price!", "text-up"]
+          ? ["Crash price!", "Crash!", "text-up"]
           : status.kind === "paused"
-            ? ["Price on hold", "text-gold"]
-            : ["", "text-muted"];
+            ? ["Price on hold", "On hold", "text-gold"]
+            : ["", "", "text-muted"];
+    if (short) {
+      return <span className={`whitespace-nowrap font-semibold uppercase tracking-[0.04em] ${color} ${className}`}>{shortText}</span>;
+    }
     return (
       <div className={`flex items-center gap-[0.6em] whitespace-nowrap font-semibold uppercase tracking-[0.06em] ${color} ${className}`}>
         <span className="h-[0.55em] w-[0.55em] rounded-full bg-current" />
@@ -34,6 +40,13 @@ export function DropCountdown({
   }
 
   const soon = status.seconds <= 30;
+  if (short) {
+    return (
+      <span className={`tabular whitespace-nowrap font-semibold ${soon ? "text-down" : "text-muted"} ${className}`}>
+        ▼ in <span className="text-text">{formatCountdown(status.seconds)}</span>
+      </span>
+    );
+  }
   return (
     <div className={`flex items-center gap-[0.8em] ${className}`}>
       <div className="relative h-[0.42em] flex-1 overflow-hidden rounded-full bg-line">

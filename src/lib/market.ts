@@ -57,8 +57,14 @@ export function formatCountdown(totalSeconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/** Dishes shown on one page of TV 1 / TV 2 before the screen starts rotating pages. */
-export const BOARD_PAGE_SIZE = 9;
+/** Choices for "dishes per TV page" in admin; 9 is the default. */
+export const PAGE_SIZES = [4, 6, 9, 12, 16] as const;
+export const DEFAULT_PAGE_SIZE = 9;
+
+export function pageSize(settings: MarketSettings | null): number {
+  const size = settings?.tv_page_size;
+  return size && (PAGE_SIZES as readonly number[]).includes(size) ? size : DEFAULT_PAGE_SIZE;
+}
 
 export function sortForMenu(items: MenuItem[]): MenuItem[] {
   return [...items].sort(

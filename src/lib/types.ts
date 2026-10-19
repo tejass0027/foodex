@@ -26,6 +26,8 @@ export type MarketSettings = {
   demo_decay_seconds: number;
   gst_percent: number;
   tv_rotate_seconds: number;
+  /** Dishes on one page of TV 1 / TV 2: 4, 6, 9, 12 or 16. */
+  tv_page_size: number;
   timezone: string;
 };
 

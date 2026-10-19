@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button, Card, ConfirmModal, Field, Toggle, inputBase, inputClass } from "./ui";
-import { formatCountdown, isCrashActive } from "@/lib/market";
+import { PAGE_SIZES, formatCountdown, isCrashActive, pageSize } from "@/lib/market";
 import type { MarketSettings } from "@/lib/types";
 import type { Run } from "./AdminApp";
 
@@ -118,11 +118,21 @@ export function MarketTab({ settings, now, run }: { settings: MarketSettings | n
   );
 }
 
+// How far away customers can read prices on a 45" TV with each choice.
+const PAGE_HINTS: Record<number, string> = {
+  4: "Biggest text: prices readable ~6 m on a 45\" TV",
+  6: "Large text: prices readable ~4 m on a 45\" TV",
+  9: "Prices readable ~3.4 m on a 45\" TV",
+  12: "Prices readable ~3 m on a 45\" TV",
+  16: "Smallest: prices readable ~2.5 m on a 45\" TV",
+};
+
 function RulesCard({ settings, run }: { settings: MarketSettings; run: Run }) {
   const [step, setStep] = useState(String(settings.price_step));
   const [decay, setDecay] = useState(String(settings.decay_seconds / 60));
   const [gst, setGst] = useState(String(settings.gst_percent));
   const [rotate, setRotate] = useState(String(settings.tv_rotate_seconds));
+  const [perPage, setPerPage] = useState(String(pageSize(settings)));
 
   function save(e: FormEvent) {
     e.preventDefault();
@@ -131,7 +141,13 @@ function RulesCard({ settings, run }: { settings: MarketSettings; run: Run }) {
       {
         body: {
           action: "settings",
-          settings: { price_step: Number(step), decay_minutes: Number(decay), gst_percent: Number(gst), tv_rotate_seconds: Number(rotate) },
+          settings: {
+            price_step: Number(step),
+            decay_minutes: Number(decay),
+            gst_percent: Number(gst),
+            tv_rotate_seconds: Number(rotate),
+            tv_page_size: Number(perPage),
+          },
         },
       },
       "Market rules saved",
@@ -140,7 +156,7 @@ function RulesCard({ settings, run }: { settings: MarketSettings; run: Run }) {
 
   return (
     <Card title="Market rules" subtitle="Changes apply straight away on every screen." className="lg:col-span-2">
-      <form onSubmit={save} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+      <form onSubmit={save} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 xl:items-end">
         <Field label="Price step (₹)" hint="Up per dish sold, down per drop">
           <input className={inputClass} type="number" min={1} step={1} value={step} onChange={(e) => setStep(e.target.value)} />
         </Field>
@@ -150,7 +166,16 @@ function RulesCard({ settings, run }: { settings: MarketSettings; run: Run }) {
         <Field label="GST (%)" hint="Added to every bill">
           <input className={inputClass} type="number" min={0} step={0.5} value={gst} onChange={(e) => setGst(e.target.value)} />
         </Field>
-        <Field label="TV page time (s)" hint="When a TV has many dishes">
+        <Field label="Dishes per TV page" hint={PAGE_HINTS[Number(perPage)]}>
+          <select className={inputClass} value={perPage} onChange={(e) => setPerPage(e.target.value)}>
+            {PAGE_SIZES.map((n) => (
+              <option key={n} value={n}>
+                {n} dishes
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="TV page time (s)" hint="When a TV has more dishes">
           <input className={inputClass} type="number" min={5} step={1} value={rotate} onChange={(e) => setRotate(e.target.value)} />
         </Field>
         <div className="pb-5">

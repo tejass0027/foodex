@@ -100,7 +100,7 @@ Mark ready → Collected**. Turn on **Sound** to hear a chime for each new order
   - *Market Crash*: every dish drops to its lowest price for X minutes, with a big banner on the TVs, then prices go back.
   - *Demo mode*: simulated customers order every few seconds and prices drop every minute. Use it to show FoodEx to restaurant owners. Demo orders are not counted in sales and never reach the kitchen.
   - *Reset prices*: everything back to its usual price.
-  - *Market rules*: change the ₹5 step, the 5-minute timer, GST % and how fast TV pages switch.
+  - *Market rules*: change the ₹5 step, the 5-minute timer, GST %, how many dishes each TV page shows, and how fast TV pages switch.
 
 ---
 
@@ -115,8 +115,20 @@ Each TV just needs a web browser. Any of these work: a smart TV's own browser, a
 
 The TVs are built for 1920×1080 and 4K landscape screens: everything scales automatically, and
 there is no mouse cursor or scrollbar. If the internet drops, the **LIVE** dot turns grey; when
-it comes back the screen reconnects and catches up by itself. If a TV has more than 9 dishes (it shows 9 per page),
-it switches pages every 15 seconds.
+it comes back the screen reconnects and catches up by itself. Each TV page shows 9 dishes by default; when a TV has more, it switches pages every 15 seconds.
+
+**How many dishes per page?** Choose it in *admin → Market controls → Market rules → Dishes per TV page*.
+On a 45" TV, prices stay readable from about this far:
+
+| Dishes per page | Layout | Prices readable up to |
+|---|---|---|
+| 4 | 2 × 2, big photos | ~6 m |
+| 6 | 3 × 2, big photos | ~4 m |
+| 9 (default) | 3 × 3 | ~3.4 m |
+| 12 | 4 × 3 | ~3 m |
+| 16 | 4 × 4 | ~2.5 m |
+
+Pick a bigger number when customers order close to the TVs, a smaller one when they read from across the room.
 
 **Tip for a PC / laptop driving a TV:** start Chrome in kiosk mode so it opens full screen automatically:
 
