@@ -19,14 +19,14 @@ export function DropCountdown({
   if (status.kind !== "timer") {
     const [text, color] =
       status.kind === "floor"
-        ? ["Lowest possible price", "text-down"]
+        ? ["At lowest price", "text-down"]
         : status.kind === "crash"
           ? ["Crash price!", "text-up"]
           : status.kind === "paused"
             ? ["Price on hold", "text-gold"]
             : ["", "text-muted"];
     return (
-      <div className={`flex items-center gap-[0.6em] font-semibold uppercase tracking-[0.06em] ${color} ${className}`}>
+      <div className={`flex items-center gap-[0.6em] whitespace-nowrap font-semibold uppercase tracking-[0.06em] ${color} ${className}`}>
         <span className="h-[0.55em] w-[0.55em] rounded-full bg-current" />
         {text}
       </div>

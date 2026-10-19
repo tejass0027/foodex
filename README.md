@@ -34,7 +34,7 @@ npm run dev
 Then open **http://localhost:3000** in your browser.
 
 Until you connect a database (step 2), FoodEx runs in **Preview mode**: every screen works with
-12 sample dishes and a simulated market inside your browser. Nothing is saved. A blue
+18 sample dishes (9 per TV) and a simulated market inside your browser. Nothing is saved. A blue
 "PREVIEW" badge shows in the top bar.
 
 To stop the app, press `Ctrl + C` in the terminal.
@@ -50,7 +50,7 @@ To stop the app, press `Ctrl + C` in the terminal.
 3. Open the file [`supabase/setup.sql`](supabase/setup.sql) from this folder, copy **everything**,
    paste it into the editor and click **Run**. You should see "Success".
 
-   This creates the tables, all the pricing rules, the 12 sample dishes, live updates,
+   This creates the tables, all the pricing rules, the 18 sample dishes (9 per TV), live updates,
    photo storage, and the scheduler that lowers prices every few seconds.
    It is safe to run again later.
 

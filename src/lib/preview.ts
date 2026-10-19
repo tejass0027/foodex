@@ -11,16 +11,22 @@ const W = "https://thumb.wikimedia.org/wikipedia/commons/thumb/";
 const SAMPLE: [string, string, string, number, number, number, 1 | 2][] = [
   ["Chicken Kathi Roll", "Rolls", "2/25/Chicken_Kathi_Roll_%285646735923%29.jpg/960px-Chicken_Kathi_Roll_%285646735923%29.jpg", 120, 90, 180, 1],
   ["Paneer Tikka Roll", "Rolls", "7/75/Paneer_kathi_roll_homemade.jpg/960px-Paneer_kathi_roll_homemade.jpg", 110, 80, 165, 1],
+  ["Egg Roll", "Rolls", "b/bc/EGG_ROLL.JPG/960px-EGG_ROLL.JPG", 90, 65, 135, 1],
   ["Hyderabadi Biryani", "Biryani", "c/c0/Chicken_Hyderabadi_Biryani.JPG/960px-Chicken_Hyderabadi_Biryani.JPG", 220, 170, 300, 1],
   ["Veg Dum Biryani", "Biryani", "0/09/Vegetable_Biryani_IMG_001.jpg/960px-Vegetable_Biryani_IMG_001.jpg", 180, 135, 250, 1],
+  ["Egg Biryani", "Biryani", "4/4b/Egg_Biryani_and_Chicken_Chap.jpg/960px-Egg_Biryani_and_Chicken_Chap.jpg", 170, 130, 240, 1],
   ["Masala Dosa", "South Indian", "2/2e/Masala_Dosa_in_Banana_Leaf_with_Chutney.jpg/960px-Masala_Dosa_in_Banana_Leaf_with_Chutney.jpg", 90, 65, 130, 1],
   ["Idli Vada Sambar", "South Indian", "9/91/Sambar_idli-vada.jpg/960px-Sambar_idli-vada.jpg", 70, 50, 100, 1],
+  ["Onion Uttapam", "South Indian", "c/c6/Mini_Uttappam.jpg/960px-Mini_Uttappam.jpg", 80, 60, 120, 1],
   ["Classic Veg Burger", "Burgers", "4/41/The_ultimate_veggie_burger.jpg/960px-The_ultimate_veggie_burger.jpg", 110, 80, 160, 2],
   ["Crispy Chicken Burger", "Burgers", "c/c8/Fried_chicken_burger_.jpg/960px-Fried_chicken_burger_.jpg", 150, 110, 210, 2],
+  ["Aloo Tikki Burger", "Burgers", "8/8f/Aloo_Tikki_Burger.jpg/960px-Aloo_Tikki_Burger.jpg", 80, 60, 120, 2],
   ["Pav Bhaji", "Street Food", "1/1a/Pav_bhaji.jpg/960px-Pav_bhaji.jpg", 100, 75, 145, 2],
   ["Chole Bhature", "Street Food", "a/aa/Chole_Bhature_1.jpg/960px-Chole_Bhature_1.jpg", 130, 95, 185, 2],
+  ["Vada Pav", "Street Food", "4/4d/Crunchy_Crispy_Vada_pav.jpg/960px-Crunchy_Crispy_Vada_pav.jpg", 40, 25, 65, 2],
   ["Mango Lassi", "Drinks", "7/7b/Tasty_Mango_lassi_picture.JPG/960px-Tasty_Mango_lassi_picture.JPG", 80, 55, 120, 2],
   ["Watermelon Juice", "Drinks", "9/9c/Watermelon_Juice_1.jpg/960px-Watermelon_Juice_1.jpg", 60, 40, 90, 2],
+  ["Masala Chai", "Drinks", "0/04/Masala_Chai.JPG/960px-Masala_Chai.JPG", 30, 20, 50, 2],
 ];
 
 const STEP = 5;
@@ -52,7 +58,7 @@ class PreviewMarket {
     const now = Date.now();
     const items: MenuItem[] = SAMPLE.map(([name, category, path, base, min, max, tv], i) => {
       // Start with some movement so the boards look alive straight away.
-      const offset = [3, -2, 4, -3, -1, 2, 1, -4, 0, 3, -2, 1][i] * STEP;
+      const offset = [3, -2, 2, 4, -3, 1, -1, 2, -2, 1, -4, 3, 0, 3, -3, -2, 1, 2][i] * STEP;
       return {
         id: `preview-${i + 1}`,
         name,

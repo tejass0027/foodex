@@ -447,16 +447,22 @@ insert into public.menu_items (name, category, image_url, base_price, min_price,
 select * from (values
   ('Chicken Kathi Roll',    'Rolls',       'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Chicken_Kathi_Roll_%285646735923%29.jpg/960px-Chicken_Kathi_Roll_%285646735923%29.jpg', 120.00, 90.00, 180.00, 1, 1),
   ('Paneer Tikka Roll',     'Rolls',       'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Paneer_kathi_roll_homemade.jpg/960px-Paneer_kathi_roll_homemade.jpg', 110.00, 80.00, 165.00, 1, 2),
-  ('Hyderabadi Biryani',    'Biryani',     'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Chicken_Hyderabadi_Biryani.JPG/960px-Chicken_Hyderabadi_Biryani.JPG', 220.00, 170.00, 300.00, 1, 3),
-  ('Veg Dum Biryani',       'Biryani',     'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Vegetable_Biryani_IMG_001.jpg/960px-Vegetable_Biryani_IMG_001.jpg', 180.00, 135.00, 250.00, 1, 4),
-  ('Masala Dosa',           'South Indian','https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Masala_Dosa_in_Banana_Leaf_with_Chutney.jpg/960px-Masala_Dosa_in_Banana_Leaf_with_Chutney.jpg', 90.00, 65.00, 130.00, 1, 5),
-  ('Idli Vada Sambar',      'South Indian','https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Sambar_idli-vada.jpg/960px-Sambar_idli-vada.jpg', 70.00, 50.00, 100.00, 1, 6),
-  ('Classic Veg Burger',    'Burgers',     'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/The_ultimate_veggie_burger.jpg/960px-The_ultimate_veggie_burger.jpg', 110.00, 80.00, 160.00, 2, 7),
-  ('Crispy Chicken Burger', 'Burgers',     'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Fried_chicken_burger_.jpg/960px-Fried_chicken_burger_.jpg', 150.00, 110.00, 210.00, 2, 8),
-  ('Pav Bhaji',             'Street Food', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Pav_bhaji.jpg/960px-Pav_bhaji.jpg', 100.00, 75.00, 145.00, 2, 9),
-  ('Chole Bhature',         'Street Food', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Chole_Bhature_1.jpg/960px-Chole_Bhature_1.jpg', 130.00, 95.00, 185.00, 2, 10),
-  ('Mango Lassi',           'Drinks',      'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Tasty_Mango_lassi_picture.JPG/960px-Tasty_Mango_lassi_picture.JPG', 80.00, 55.00, 120.00, 2, 11),
-  ('Watermelon Juice',      'Drinks',      'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Watermelon_Juice_1.jpg/960px-Watermelon_Juice_1.jpg', 60.00, 40.00, 90.00, 2, 12)
+  ('Egg Roll',              'Rolls',       'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/EGG_ROLL.JPG/960px-EGG_ROLL.JPG', 90.00, 65.00, 135.00, 1, 3),
+  ('Hyderabadi Biryani',    'Biryani',     'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Chicken_Hyderabadi_Biryani.JPG/960px-Chicken_Hyderabadi_Biryani.JPG', 220.00, 170.00, 300.00, 1, 4),
+  ('Veg Dum Biryani',       'Biryani',     'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Vegetable_Biryani_IMG_001.jpg/960px-Vegetable_Biryani_IMG_001.jpg', 180.00, 135.00, 250.00, 1, 5),
+  ('Egg Biryani',           'Biryani',     'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Egg_Biryani_and_Chicken_Chap.jpg/960px-Egg_Biryani_and_Chicken_Chap.jpg', 170.00, 130.00, 240.00, 1, 6),
+  ('Masala Dosa',           'South Indian','https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Masala_Dosa_in_Banana_Leaf_with_Chutney.jpg/960px-Masala_Dosa_in_Banana_Leaf_with_Chutney.jpg', 90.00, 65.00, 130.00, 1, 7),
+  ('Idli Vada Sambar',      'South Indian','https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Sambar_idli-vada.jpg/960px-Sambar_idli-vada.jpg', 70.00, 50.00, 100.00, 1, 8),
+  ('Onion Uttapam',         'South Indian','https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Mini_Uttappam.jpg/960px-Mini_Uttappam.jpg', 80.00, 60.00, 120.00, 1, 9),
+  ('Classic Veg Burger',    'Burgers',     'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/The_ultimate_veggie_burger.jpg/960px-The_ultimate_veggie_burger.jpg', 110.00, 80.00, 160.00, 2, 10),
+  ('Crispy Chicken Burger', 'Burgers',     'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Fried_chicken_burger_.jpg/960px-Fried_chicken_burger_.jpg', 150.00, 110.00, 210.00, 2, 11),
+  ('Aloo Tikki Burger',     'Burgers',     'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Aloo_Tikki_Burger.jpg/960px-Aloo_Tikki_Burger.jpg', 80.00, 60.00, 120.00, 2, 12),
+  ('Pav Bhaji',             'Street Food', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Pav_bhaji.jpg/960px-Pav_bhaji.jpg', 100.00, 75.00, 145.00, 2, 13),
+  ('Chole Bhature',         'Street Food', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Chole_Bhature_1.jpg/960px-Chole_Bhature_1.jpg', 130.00, 95.00, 185.00, 2, 14),
+  ('Vada Pav',              'Street Food', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Crunchy_Crispy_Vada_pav.jpg/960px-Crunchy_Crispy_Vada_pav.jpg', 40.00, 25.00, 65.00, 2, 15),
+  ('Mango Lassi',           'Drinks',      'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Tasty_Mango_lassi_picture.JPG/960px-Tasty_Mango_lassi_picture.JPG', 80.00, 55.00, 120.00, 2, 16),
+  ('Watermelon Juice',      'Drinks',      'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Watermelon_Juice_1.jpg/960px-Watermelon_Juice_1.jpg', 60.00, 40.00, 90.00, 2, 17),
+  ('Masala Chai',           'Drinks',      'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Masala_Chai.JPG/960px-Masala_Chai.JPG', 30.00, 20.00, 50.00, 2, 18)
 ) as seed (name, category, image_url, base_price, min_price, max_price, tv_screen, sort_order)
 where not exists (select 1 from public.menu_items);
 

@@ -62,15 +62,15 @@ beforeEach(async () => {
   `);
 });
 
-test("sample menu has 12 dishes, each starting at its base price", async () => {
+test("sample menu has 18 dishes, each starting at its base price", async () => {
   const rows = await q("select * from menu_items");
-  assert.equal(rows.length, 12);
+  assert.equal(rows.length, 18);
   for (const r of rows) {
     assert.equal(num(r.current_price), num(r.base_price), r.name);
     assert.ok(num(r.min_price) <= num(r.base_price) && num(r.base_price) <= num(r.max_price), r.name);
   }
   const perTv = await q("select tv_screen, count(*)::int as n from menu_items group by 1 order by 1");
-  assert.deepEqual(perTv.map((r) => r.n), [6, 6], "menu is split evenly over TV 1 and TV 2");
+  assert.deepEqual(perTv.map((r) => r.n), [9, 9], "9 dishes on each of TV 1 and TV 2");
 });
 
 test("an order locks the current price, then the price rises ₹5", async () => {
