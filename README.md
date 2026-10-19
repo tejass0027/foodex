@@ -39,7 +39,9 @@ expensive than usual (it's in demand), and **gold** marks highlights.
 
 FoodEx is built for three TVs on the restaurant wall. They all update together within a second.
 
-**TV 1 and TV 2: the price boards.** The menu is split across the two TVs. For each dish:
+**TV 1 and TV 2: the price boards.** The menu is split across the two TVs and laid out
+**category by category**: each row starts with a gold label (Rolls, Biryani, Drinks…) followed by
+that category's dishes, always in the same order. A new dish joins its own category. For each dish:
 - a photo, the name and the **current price** in large numbers
 - how far it is from the usual price (for example ▲ ₹15 · 12.5%), in red or green
 - a countdown to its next ₹5 drop

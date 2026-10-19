@@ -25,7 +25,7 @@ type Props = {
 export type CardLayout = "large" | "compact" | "narrow" | "dense";
 
 const SIDE_STYLES = {
-  compact: { image: "aspect-square h-full", name: "line-clamp-2 text-[2.2rem]", price: "text-[4.8rem]", countdown: "text-[1.5rem]", gap: "gap-[1.3rem] p-[1rem]" },
+  compact: { image: "h-full w-[36%]", name: "line-clamp-2 text-[2.2rem]", price: "text-[4.6rem]", countdown: "text-[1.5rem]", gap: "gap-[1.3rem] p-[1rem]" },
   narrow: { image: "h-full w-[38%]", name: "line-clamp-2 text-[2rem]", price: "text-[4.2rem]", countdown: "text-[1.4rem]", gap: "gap-[1.1rem] p-[0.9rem]" },
   dense: { image: "h-full w-[33%]", name: "line-clamp-2 text-[1.75rem]", price: "text-[3.5rem]", countdown: "text-[1.35rem]", gap: "gap-[1rem] p-[0.8rem]" },
 } as const;

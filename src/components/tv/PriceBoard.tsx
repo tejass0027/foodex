@@ -1,28 +1,38 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { MarketHeader } from "@/components/MarketHeader";
 import { BoardCard, type CardLayout } from "./BoardCard";
 import { CrashBanner } from "./CrashBanner";
 import { TvLoading, TvShell } from "./TvShell";
-import { decaySeconds, formatPrice, isCrashActive, isPageSize, pageSize, sortForMenu } from "@/lib/market";
+import { PAGE_GRID, boardPages, decaySeconds, formatPrice, isCrashActive, isPageSize, pageSize, sortForMenu } from "@/lib/market";
 import { useMarket, useServerNow } from "@/lib/use-market";
 
-/** Grid shape and card style for n cards, chosen so cards stay as large as possible. */
-function gridFor(n: number): { cols: number; rows: number; layout: CardLayout } {
-  if (n <= 2) return { cols: 2, rows: 1, layout: "large" };
-  if (n === 3) return { cols: 3, rows: 1, layout: "large" };
-  if (n === 4) return { cols: 2, rows: 2, layout: "large" };
-  if (n <= 6) return { cols: 3, rows: 2, layout: "large" };
-  if (n <= 9) return { cols: 3, rows: 3, layout: "compact" };
-  if (n <= 12) return { cols: 4, rows: 3, layout: "narrow" };
-  return { cols: 4, rows: 4, layout: "dense" };
+/** Card style for a page with this many columns and rows. */
+function layoutFor(cols: number, rows: number): CardLayout {
+  if (rows <= 2) return "large";
+  if (rows >= 4) return "dense";
+  return cols <= 3 ? "compact" : "narrow";
+}
+
+const MAX_ROWS = 4; // more rows would make the text too small to read
+
+/**
+ * Columns and rows for a page. Each category gets its own row(s), so when categories are
+ * small (e.g. 3 dishes) we use fewer columns and more rows instead of leaving gaps.
+ */
+function gridFor(perPage: number, categorySizes: number[]) {
+  const shape = PAGE_GRID[perPage];
+  const largest = Math.max(2, ...categorySizes);
+  const cols = Math.min(shape.cols, largest);
+  const rows = Math.min(MAX_ROWS, Math.max(shape.rows, Math.ceil(perPage / cols)));
+  return { cols, rows };
 }
 
 /**
- * TV 1 and TV 2: the live menu, split between the two screens in admin.
+ * TV 1 and TV 2: the live menu, split between the two screens in admin, one row per category.
  * screen "all" shows the whole menu on one display.
  * Add ?per=12 (4, 6, 9, 12 or 16) to the address to override dishes per page for this screen only.
  */
@@ -34,11 +44,21 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
 
   const items = sortForMenu(market.items.filter((i) => i.is_active && (screen === "all" || i.tv_screen === screen)));
   const perPage = isPageSize(perOverride) ? perOverride : pageSize(settings);
-  const pageCount = Math.max(1, Math.ceil(items.length / perPage));
+  const perCategory = new Map<string, number>();
+  for (const item of items) perCategory.set(item.category, (perCategory.get(item.category) ?? 0) + 1);
+  const categorySizes = [...perCategory.values()];
+  const { cols, rows: rowsPerPage } = gridFor(perPage, categorySizes);
+  const pages = boardPages(items, cols, rowsPerPage);
+  const pageCount = Math.max(1, pages.length);
   const [page, setPage] = useState(0);
   const current = page % pageCount;
-  const pageItems = items.slice(current * perPage, (current + 1) * perPage);
-  const { cols, rows, layout } = gridFor(Math.min(items.length, perPage));
+  const groups = pages[current] ?? [];
+  const usedRows = groups.reduce((n, g) => n + g.rows.length, 0);
+  // First grid row of each category on this page (row 1 is the top).
+  const startRows = groups.map((_, i) => 1 + groups.slice(0, i).reduce((n, g) => n + g.rows.length, 0));
+  // One page: rows grow to fill the screen. Several pages: every page keeps the same row height.
+  const shownRows = pageCount === 1 ? usedRows : rowsPerPage;
+  const layout = layoutFor(cols, shownRows);
 
   const rotateMs = (settings?.tv_rotate_seconds ?? 15) * 1000;
   useEffect(() => {
@@ -48,6 +68,7 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
   }, [pageCount, rotateMs]);
 
   const crash = isCrashActive(settings, now);
+  const gap = shownRows >= 4 ? "gap-[1.1rem]" : "gap-[1.5rem]";
 
   return (
     <TvShell>
@@ -69,25 +90,35 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={current}
-              className={`grid h-full ${rows >= 4 ? "gap-[1.2rem]" : "gap-[1.6rem]"}`}
+              className={`grid h-full ${gap}`}
               style={{
-                gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-                gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+                gridTemplateColumns: `9.5rem repeat(${cols}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${shownRows}, minmax(0, 1fr))`,
               }}
               initial={{ opacity: 0, x: 60 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -60 }}
               transition={{ duration: 0.5, ease: "easeOut" }}
             >
-              {pageItems.map((item) => (
-                <BoardCard
-                  key={item.id}
-                  item={item}
-                  settings={settings}
-                  now={now}
-                  history={market.history.get(item.id) ?? []}
-                  layout={layout}
-                />
+              {groups.map((group, g) => (
+                <Fragment key={group.category + group.rows[0][0].id}>
+                  <CategoryLabel name={group.category} row={startRows[g]} rows={group.rows.length} />
+                  {group.rows.map((row, r) => (
+                    <Fragment key={row[0].id}>
+                      {row.map((item, i) => (
+                        <div key={item.id} className="grid min-h-0 min-w-0" style={{ gridColumn: i + 2, gridRow: startRows[g] + r }}>
+                          <BoardCard
+                            item={item}
+                            settings={settings}
+                            now={now}
+                            history={market.history.get(item.id) ?? []}
+                            layout={layout}
+                          />
+                        </div>
+                      ))}
+                    </Fragment>
+                  ))}
+                </Fragment>
               ))}
             </motion.div>
           </AnimatePresence>
@@ -121,5 +152,26 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
         </footer>
       )}
     </TvShell>
+  );
+}
+
+/** Gold label at the start of each category's row(s). */
+function CategoryLabel({ name, row, rows }: { name: string; row: number; rows: number }) {
+  // Shrink long words (e.g. "DESSERTS") so they fit the 9.5rem label without breaking mid-word.
+  const longestWord = Math.max(...name.split(" ").map((w) => w.length));
+  const fontRem = Math.min(1.75, 11.4 / longestWord);
+  return (
+    <div
+      className="flex min-h-0 flex-col justify-center gap-[0.9rem] rounded-[1.4rem] border border-gold/25 bg-gradient-to-b from-gold/[0.13] to-gold/[0.03] px-[0.8rem]"
+      style={{ gridColumn: 1, gridRow: `${row} / span ${rows}` }}
+    >
+      <span className="h-[0.35rem] w-[2.6rem] rounded-full bg-gold" />
+      <span
+        className="font-display font-bold uppercase leading-[1.1] tracking-[0.02em] text-gold [word-break:keep-all]"
+        style={{ fontSize: `${fontRem}rem` }}
+      >
+        {name}
+      </span>
+    </div>
   );
 }
