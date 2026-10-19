@@ -57,6 +57,9 @@ export function formatCountdown(totalSeconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+/** Dishes shown on one page of TV 1 / TV 2 before the screen starts rotating pages. */
+export const BOARD_PAGE_SIZE = 9;
+
 export function sortForMenu(items: MenuItem[]): MenuItem[] {
   return [...items].sort(
     (a, b) => a.sort_order - b.sort_order || a.category.localeCompare(b.category) || a.name.localeCompare(b.name),

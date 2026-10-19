@@ -115,7 +115,7 @@ Each TV just needs a web browser. Any of these work: a smart TV's own browser, a
 
 The TVs are built for 1920×1080 and 4K landscape screens: everything scales automatically, and
 there is no mouse cursor or scrollbar. If the internet drops, the **LIVE** dot turns grey; when
-it comes back the screen reconnects and catches up by itself. If a TV has more than 8 dishes,
+it comes back the screen reconnects and catches up by itself. If a TV has more than 9 dishes (it shows 9 per page),
 it switches pages every 15 seconds.
 
 **Tip for a PC / laptop driving a TV:** start Chrome in kiosk mode so it opens full screen automatically:

@@ -14,32 +14,45 @@ type Props = {
   settings: MarketSettings | null;
   now: number;
   history: PricePoint[];
+  /** Side-by-side layout for 3-row boards, where a photo on top would leave no room. */
+  compact?: boolean;
 };
 
 /** One dish on the TV 1 / TV 2 price board. Text scales with the card width. */
-export function BoardCard({ item, settings, now, history }: Props) {
+export function BoardCard({ item, settings, now, history, compact }: Props) {
   const change = priceChange(item);
   const flash = usePriceFlash(item.current_price);
   const tone = change.direction === "up" ? "text-up" : change.direction === "down" ? "text-down" : "text-text";
+  const glow =
+    change.direction === "up"
+      ? "drop-shadow-[0_0_1.4rem_rgb(255_77_94/0.45)]"
+      : change.direction === "down"
+        ? "drop-shadow-[0_0_1.4rem_rgb(31_224_138/0.45)]"
+        : "";
+  const frame = `relative flex min-h-0 overflow-hidden rounded-[1.6rem] border bg-panel transition-colors duration-700 ${
+    flash === "up" ? "border-up/70" : flash === "down" ? "border-down/70" : "border-line"
+  }`;
+
+  if (compact) {
+    return (
+      <div className={`${frame} items-center gap-[1.3rem] p-[1rem]`}>
+        <FlashOverlay flash={flash} price={item.current_price} />
+        <FoodImage src={item.image_url} name={item.name} className="aspect-square h-full shrink-0 rounded-[1.1rem]" />
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-[0.6rem]">
+          <h2 className="line-clamp-2 font-display text-[2.2rem] font-bold leading-[1.08] tracking-tight">{item.name}</h2>
+          <div className="flex items-center justify-between gap-[0.8rem]">
+            <RollingPrice value={item.current_price} className={`shrink-0 font-display text-[4.8rem] font-bold tracking-tight ${tone} ${glow}`} />
+            <CompactChange change={change} />
+          </div>
+          <DropCountdown item={item} settings={settings} now={now} className="text-[1.5rem]" />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div
-      className={`@container relative flex min-h-0 flex-col overflow-hidden rounded-[1.6rem] border bg-panel p-[1.1rem] transition-colors duration-700 ${
-        flash === "up" ? "border-up/70" : flash === "down" ? "border-down/70" : "border-line"
-      }`}
-    >
-      <AnimatePresence>
-        {flash && (
-          <motion.div
-            key={`${flash}-${item.current_price}`}
-            className={`pointer-events-none absolute inset-0 z-10 ${flash === "up" ? "bg-up" : "bg-down"}`}
-            initial={{ opacity: 0.28 }}
-            animate={{ opacity: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 1.2, ease: "easeOut" }}
-          />
-        )}
-      </AnimatePresence>
+    <div className={`@container ${frame} flex-col p-[1.1rem]`}>
+      <FlashOverlay flash={flash} price={item.current_price} />
 
       <div className="relative min-h-0 flex-1">
         <FoodImage src={item.image_url} name={item.name} className="h-full w-full rounded-[1.1rem]" />
@@ -56,13 +69,7 @@ export function BoardCard({ item, settings, now, history }: Props) {
         <div className="flex items-center gap-[1.2rem]">
           <RollingPrice
             value={item.current_price}
-            className={`shrink-0 font-display text-[clamp(4.2rem,16cqw,8.6rem)] font-bold tracking-tight ${tone} ${
-              change.direction === "up"
-                ? "drop-shadow-[0_0_1.4rem_rgb(255_77_94/0.45)]"
-                : change.direction === "down"
-                  ? "drop-shadow-[0_0_1.4rem_rgb(31_224_138/0.45)]"
-                  : ""
-            }`}
+            className={`shrink-0 font-display text-[clamp(4.2rem,16cqw,8.6rem)] font-bold tracking-tight ${tone} ${glow}`}
           />
           <Sparkline points={history} className="h-[clamp(2.6rem,9cqw,4.6rem)] min-w-0 flex-1 opacity-80" />
           <span className="shrink-0 text-right text-[clamp(1.4rem,4cqw,2rem)] font-medium leading-[1.15] text-muted">
@@ -74,6 +81,39 @@ export function BoardCard({ item, settings, now, history }: Props) {
         <DropCountdown item={item} settings={settings} now={now} className="text-[clamp(1.5rem,4.3cqw,2.2rem)]" />
       </div>
     </div>
+  );
+}
+
+function FlashOverlay({ flash, price }: { flash: "up" | "down" | null; price: number }) {
+  return (
+    <AnimatePresence>
+      {flash && (
+        <motion.div
+          key={`${flash}-${price}`}
+          className={`pointer-events-none absolute inset-0 z-10 ${flash === "up" ? "bg-up" : "bg-down"}`}
+          initial={{ opacity: 0.28 }}
+          animate={{ opacity: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 1.2, ease: "easeOut" }}
+        />
+      )}
+    </AnimatePresence>
+  );
+}
+
+/** Two-line change badge for compact cards: "▲ ₹15" over "12.5%". */
+function CompactChange({ change }: { change: ReturnType<typeof priceChange> }) {
+  const { direction, amount, percent } = change;
+  if (direction === "flat") {
+    return <span className="shrink-0 text-right text-[1.5rem] font-semibold leading-tight text-muted">At usual<br />price</span>;
+  }
+  const style = direction === "up" ? "bg-up text-white" : "bg-down text-ink";
+  return (
+    <span className={`tabular shrink-0 rounded-[0.9rem] px-[0.8rem] py-[0.35rem] text-right font-display text-[1.7rem] font-bold leading-[1.15] ${style}`}>
+      {direction === "up" ? "▲" : "▼"} {formatPrice(Math.abs(amount))}
+      <br />
+      <span className="opacity-85">{formatPercent(percent)}</span>
+    </span>
   );
 }
 

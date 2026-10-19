@@ -6,10 +6,8 @@ import { MarketHeader } from "@/components/MarketHeader";
 import { BoardCard } from "./BoardCard";
 import { CrashBanner } from "./CrashBanner";
 import { TvLoading, TvShell } from "./TvShell";
-import { decaySeconds, formatPrice, isCrashActive, sortForMenu } from "@/lib/market";
+import { BOARD_PAGE_SIZE, decaySeconds, formatPrice, isCrashActive, sortForMenu } from "@/lib/market";
 import { useMarket, useServerNow } from "@/lib/use-market";
-
-const PER_PAGE = 8;
 
 /** Grid shape for n cards, chosen so cards stay as large as possible. */
 function gridFor(n: number) {
@@ -17,7 +15,7 @@ function gridFor(n: number) {
   if (n === 3) return { cols: 3, rows: 1 };
   if (n === 4) return { cols: 2, rows: 2 };
   if (n <= 6) return { cols: 3, rows: 2 };
-  return { cols: 4, rows: 2 };
+  return { cols: 3, rows: 3 };
 }
 
 /** TV 1 and TV 2: the live menu, split between the two screens in admin. */
@@ -27,11 +25,11 @@ export function PriceBoard({ screen }: { screen: 1 | 2 }) {
   const { settings } = market;
 
   const items = sortForMenu(market.items.filter((i) => i.is_active && i.tv_screen === screen));
-  const pageCount = Math.max(1, Math.ceil(items.length / PER_PAGE));
+  const pageCount = Math.max(1, Math.ceil(items.length / BOARD_PAGE_SIZE));
   const [page, setPage] = useState(0);
   const current = page % pageCount;
-  const pageItems = items.slice(current * PER_PAGE, (current + 1) * PER_PAGE);
-  const { cols, rows } = gridFor(Math.min(items.length, PER_PAGE));
+  const pageItems = items.slice(current * BOARD_PAGE_SIZE, (current + 1) * BOARD_PAGE_SIZE);
+  const { cols, rows } = gridFor(Math.min(items.length, BOARD_PAGE_SIZE));
 
   const rotateMs = (settings?.tv_rotate_seconds ?? 15) * 1000;
   useEffect(() => {
@@ -79,6 +77,7 @@ export function PriceBoard({ screen }: { screen: 1 | 2 }) {
                   settings={settings}
                   now={now}
                   history={market.history.get(item.id) ?? []}
+                  compact={rows >= 3}
                 />
               ))}
             </motion.div>

@@ -2,11 +2,9 @@
 
 import { FoodImage } from "@/components/FoodImage";
 import { Button, Card } from "./ui";
-import { formatPrice, sortForMenu, splitEvenly } from "@/lib/market";
+import { BOARD_PAGE_SIZE, formatPrice, sortForMenu, splitEvenly } from "@/lib/market";
 import type { MarketSettings, MenuItem } from "@/lib/types";
 import type { Run } from "./AdminApp";
-
-const PER_PAGE = 8;
 
 /** Choose which dishes appear on TV 1 and TV 2. */
 export function ScreensTab({ items, settings, run }: { items: MenuItem[]; settings: MarketSettings | null; run: Run }) {
@@ -61,7 +59,7 @@ export function ScreensTab({ items, settings, run }: { items: MenuItem[]; settin
         {([1, 2] as const).map((screen) => {
           const onScreen = active.filter((i) => i.tv_screen === screen);
           const other: 1 | 2 = screen === 1 ? 2 : 1;
-          const pages = Math.ceil(onScreen.length / PER_PAGE);
+          const pages = Math.ceil(onScreen.length / BOARD_PAGE_SIZE);
           const byCategory = groupBy(onScreen);
           return (
             <Card
