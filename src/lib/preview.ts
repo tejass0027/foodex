@@ -1,0 +1,206 @@
+// Preview mode: used only while Supabase is not connected yet.
+// Runs a small simulated market inside the browser with the same rules as
+// the database, so every screen can be tried right after `npm run dev`.
+// Nothing is saved, and each browser tab has its own simulation.
+
+import type { MarketSettings, MenuItem, Order, PricePoint } from "./types";
+
+const W = "https://thumb.wikimedia.org/wikipedia/commons/thumb/";
+
+// Same dishes as the sample menu in supabase/setup.sql.
+const SAMPLE: [string, string, string, number, number, number, 1 | 2][] = [
+  ["Chicken Kathi Roll", "Rolls", "2/25/Chicken_Kathi_Roll_%285646735923%29.jpg/960px-Chicken_Kathi_Roll_%285646735923%29.jpg", 120, 90, 180, 1],
+  ["Paneer Tikka Roll", "Rolls", "7/75/Paneer_kathi_roll_homemade.jpg/960px-Paneer_kathi_roll_homemade.jpg", 110, 80, 165, 1],
+  ["Hyderabadi Biryani", "Biryani", "c/c0/Chicken_Hyderabadi_Biryani.JPG/960px-Chicken_Hyderabadi_Biryani.JPG", 220, 170, 300, 1],
+  ["Veg Dum Biryani", "Biryani", "0/09/Vegetable_Biryani_IMG_001.jpg/960px-Vegetable_Biryani_IMG_001.jpg", 180, 135, 250, 1],
+  ["Masala Dosa", "South Indian", "2/2e/Masala_Dosa_in_Banana_Leaf_with_Chutney.jpg/960px-Masala_Dosa_in_Banana_Leaf_with_Chutney.jpg", 90, 65, 130, 1],
+  ["Idli Vada Sambar", "South Indian", "9/91/Sambar_idli-vada.jpg/960px-Sambar_idli-vada.jpg", 70, 50, 100, 1],
+  ["Classic Veg Burger", "Burgers", "4/41/The_ultimate_veggie_burger.jpg/960px-The_ultimate_veggie_burger.jpg", 110, 80, 160, 2],
+  ["Crispy Chicken Burger", "Burgers", "c/c8/Fried_chicken_burger_.jpg/960px-Fried_chicken_burger_.jpg", 150, 110, 210, 2],
+  ["Pav Bhaji", "Street Food", "1/1a/Pav_bhaji.jpg/960px-Pav_bhaji.jpg", 100, 75, 145, 2],
+  ["Chole Bhature", "Street Food", "a/aa/Chole_Bhature_1.jpg/960px-Chole_Bhature_1.jpg", 130, 95, 185, 2],
+  ["Mango Lassi", "Drinks", "7/7b/Tasty_Mango_lassi_picture.JPG/960px-Tasty_Mango_lassi_picture.JPG", 80, 55, 120, 2],
+  ["Watermelon Juice", "Drinks", "9/9c/Watermelon_Juice_1.jpg/960px-Watermelon_Juice_1.jpg", 60, 40, 90, 2],
+];
+
+const STEP = 5;
+const DECAY_SECONDS = 60; // preview runs the fast "demo" market
+const HISTORY_POINTS = 40;
+
+type Listener = () => void;
+
+export type PreviewSnapshot = {
+  items: MenuItem[];
+  settings: MarketSettings;
+  history: Map<string, PricePoint[]>;
+};
+
+export class PriceChangedError extends Error {
+  constructor(public changes: { item_id: string; name: string; current_price: number }[]) {
+    super("PRICE_CHANGED");
+  }
+}
+
+class PreviewMarket {
+  private snapshot: PreviewSnapshot;
+  private listeners = new Set<Listener>();
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private nextDemoAt = 0;
+  private token = 0;
+
+  constructor() {
+    const now = Date.now();
+    const items: MenuItem[] = SAMPLE.map(([name, category, path, base, min, max, tv], i) => {
+      // Start with some movement so the boards look alive straight away.
+      const offset = [3, -2, 4, -3, -1, 2, 1, -4, 0, 3, -2, 1][i] * STEP;
+      return {
+        id: `preview-${i + 1}`,
+        name,
+        category,
+        image_url: W + path,
+        base_price: base,
+        current_price: Math.min(max, Math.max(min, base + offset)),
+        min_price: min,
+        max_price: max,
+        last_sold_at: null,
+        timer_started_at: new Date(now - ((i * 7) % DECAY_SECONDS) * 1000).toISOString(),
+        pre_crash_price: null,
+        tv_screen: tv,
+        sort_order: i + 1,
+        is_active: true,
+      };
+    });
+    const history = new Map<string, PricePoint[]>();
+    for (const item of items) {
+      // A plausible recent random walk ending at today's price.
+      const points: PricePoint[] = [];
+      let price = item.current_price;
+      for (let k = 0; k < HISTORY_POINTS; k++) {
+        points.unshift({ price, at: now - k * 45_000 });
+        price = Math.min(item.max_price, Math.max(item.min_price, price + (Math.random() < 0.5 ? STEP : -STEP)));
+      }
+      history.set(item.id, points);
+    }
+    this.snapshot = {
+      items,
+      history,
+      settings: {
+        pricing_paused: false,
+        demo_mode: true,
+        crash_until: null,
+        price_step: STEP,
+        decay_seconds: 300,
+        demo_decay_seconds: DECAY_SECONDS,
+        gst_percent: 5,
+        tv_rotate_seconds: 15,
+        timezone: "Asia/Kolkata",
+      },
+    };
+  }
+
+  getSnapshot = () => this.snapshot;
+
+  subscribe = (listener: Listener) => {
+    this.listeners.add(listener);
+    this.timer ??= setInterval(() => this.tick(), 1000);
+    return () => {
+      this.listeners.delete(listener);
+      if (this.listeners.size === 0 && this.timer) {
+        clearInterval(this.timer);
+        this.timer = null;
+      }
+    };
+  };
+
+  private commit(items: MenuItem[]) {
+    const now = Date.now();
+    const history = new Map(this.snapshot.history);
+    for (const item of items) {
+      const old = this.snapshot.items.find((i) => i.id === item.id);
+      if (old && old.current_price !== item.current_price) {
+        history.set(item.id, [...(history.get(item.id) ?? []), { price: item.current_price, at: now }].slice(-HISTORY_POINTS));
+      }
+    }
+    this.snapshot = { ...this.snapshot, items, history };
+    this.listeners.forEach((l) => l());
+  }
+
+  private tick() {
+    const now = Date.now();
+    if (now >= this.nextDemoAt) {
+      this.nextDemoAt = now + 3000 + Math.random() * 5000;
+      // Like the database demo: bargains get picked more often.
+      let pick = this.snapshot.items[0];
+      let best = Infinity;
+      for (const item of this.snapshot.items) {
+        const key = Math.random() * (item.current_price / item.base_price) ** 2;
+        if (key < best) [pick, best] = [item, key];
+      }
+      this.sell([{ item_id: pick.id, quantity: Math.random() < 0.25 ? 2 : 1 }], true);
+    }
+    const items = this.snapshot.items.map((item) => {
+      const elapsed = (now - Date.parse(item.timer_started_at)) / 1000;
+      if (elapsed < DECAY_SECONDS) return item;
+      const periods = Math.floor(elapsed / DECAY_SECONDS);
+      return {
+        ...item,
+        current_price: Math.max(item.min_price, item.current_price - STEP * periods),
+        timer_started_at: new Date(Date.parse(item.timer_started_at) + periods * DECAY_SECONDS * 1000).toISOString(),
+      };
+    });
+    if (items.some((item, i) => item !== this.snapshot.items[i])) this.commit(items);
+  }
+
+  sell(lines: { item_id: string; quantity: number; expected_price?: number }[], isDemo = false): Order {
+    const merged = new Map<string, { quantity: number; expected?: number }>();
+    for (const l of lines) {
+      const prev = merged.get(l.item_id);
+      merged.set(l.item_id, { quantity: (prev?.quantity ?? 0) + l.quantity, expected: l.expected_price ?? prev?.expected });
+    }
+    const changes: PriceChangedError["changes"] = [];
+    const orderLines = [...merged].map(([id, { quantity, expected }]) => {
+      const item = this.snapshot.items.find((i) => i.id === id)!;
+      if (expected !== undefined && expected !== item.current_price) {
+        changes.push({ item_id: id, name: item.name, current_price: item.current_price });
+      }
+      return { item_id: id, item_name: item.name, quantity, unit_price: item.current_price, line_total: item.current_price * quantity };
+    });
+    if (changes.length) throw new PriceChangedError(changes);
+
+    const now = new Date().toISOString();
+    this.commit(
+      this.snapshot.items.map((item) => {
+        const sold = merged.get(item.id);
+        if (!sold) return item;
+        return {
+          ...item,
+          current_price: Math.min(item.max_price, item.current_price + STEP * sold.quantity),
+          last_sold_at: now,
+          timer_started_at: now,
+        };
+      }),
+    );
+
+    const subtotal = orderLines.reduce((sum, l) => sum + l.line_total, 0);
+    const gst = Math.round(subtotal * 5) / 100;
+    return {
+      id: `preview-order-${Date.now()}`,
+      token: isDemo ? null : ++this.token,
+      status: "new",
+      subtotal,
+      gst_percent: 5,
+      gst,
+      total: subtotal + gst,
+      is_demo: isDemo,
+      created_at: now,
+      items: orderLines,
+    };
+  }
+}
+
+let instance: PreviewMarket | null = null;
+
+export function getPreviewMarket(): PreviewMarket {
+  instance ??= new PreviewMarket();
+  return instance;
+}

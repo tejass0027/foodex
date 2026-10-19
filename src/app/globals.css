@@ -1,26 +1,110 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* FoodEx trading-terminal theme */
+@theme {
+  --color-ink: #05070a;
+  --color-panel: #0b1016;
+  --color-panel-2: #111821;
+  --color-line: #1d2732;
+  --color-line-strong: #2a3744;
+  --color-text: #eef2f6;
+  --color-muted: #8c9aab;
+  --color-faint: #5b6878;
+  --color-down: #1fe08a; /* price down / deals */
+  --color-up: #ff4d5e; /* price up */
+  --color-gold: #f6c453;
+  --color-info: #5aa9ff;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space), var(--font-inter), ui-sans-serif, sans-serif;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --animate-ticker: ticker var(--ticker-duration, 60s) linear infinite;
+  --animate-live: live 2s ease-in-out infinite;
+
+  @keyframes ticker {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes live {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
   }
 }
 
+html {
+  background: var(--color-ink);
+  color-scheme: dark;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ink);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Subtle trading-floor backdrop */
+.terminal-bg {
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgb(246 196 83 / 0.06), transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, rgb(31 224 138 / 0.05), transparent 60%),
+    linear-gradient(rgb(255 255 255 / 0.018) 1px, transparent 1px) 0 0 / 100% 3rem,
+    var(--color-ink);
+}
+
+/* TV screens: everything is sized in rem, and 1rem scales with the screen
+   (16px on a 1920×1080 TV, 32px on 4K). No cursor, no scrollbars. */
+html.tv-mode {
+  font-size: min(0.8333vw, 1.4815vh);
+  overflow: hidden;
+}
+html.tv-mode body,
+html.tv-mode body * {
+  cursor: none !important;
+}
+html.tv-mode body {
+  overflow: hidden;
+}
+
+/* Hide scrollbars on POS/admin panels but keep them scrollable */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Receipt printing (80mm thermal printers) */
+.print-only {
+  display: none;
+}
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .print-only {
+    display: block;
+  }
+  .receipt-print,
+  .receipt-print * {
+    visibility: visible;
+  }
+  .receipt-print {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
 }
