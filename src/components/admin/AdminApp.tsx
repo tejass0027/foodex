@@ -9,6 +9,8 @@ import { MenuTab } from "./MenuTab";
 import { OverviewTab } from "./OverviewTab";
 import { ScreensTab } from "./ScreensTab";
 import { api } from "@/lib/client-api";
+import { getPreviewMarket } from "@/lib/preview";
+import { runPreviewAdmin } from "@/lib/preview-admin";
 import { useMarket, useServerNow } from "@/lib/use-market";
 
 const TABS = [
@@ -51,8 +53,18 @@ export function AdminApp() {
   const run: Run = useCallback(
     async (path, options, success) => {
       if (market.preview) {
-        notify("Preview mode: connect Supabase to save changes (see README).", "error");
-        return false;
+        try {
+          const error = runPreviewAdmin(path, options);
+          if (error) {
+            notify(error, "error");
+            return false;
+          }
+          if (success) notify(success);
+          return true;
+        } catch (e) {
+          notify((e as Error).message, "error");
+          return false;
+        }
       }
       try {
         await api(path, options);
@@ -88,15 +100,27 @@ export function AdminApp() {
 
       {market.preview && (
         <div className="mx-auto mt-4 max-w-7xl px-3 sm:px-6">
-          <p className="rounded-2xl border border-info/30 bg-info/10 px-4 py-3 text-sm text-info">
-            <b>Preview mode.</b> You are looking at sample data. Connect Supabase (see README) to manage your real menu and sales.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-info/30 bg-info/10 px-4 py-3 text-sm text-info">
+            <p>
+              <b>Preview mode.</b> Menu, photo and TV changes are saved in this browser only and show on its TV tabs. Connect
+              Supabase (see README) to save them for every device and to see real sales.
+            </p>
+            <button
+              onClick={() => {
+                getPreviewMarket().resetSample();
+                notify("Sample menu restored");
+              }}
+              className="shrink-0 rounded-lg border border-info/40 px-3 py-1.5 font-semibold hover:bg-info/10"
+            >
+              Restore sample menu
+            </button>
+          </div>
         </div>
       )}
 
       <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6">
         {tab === "overview" && <OverviewTab market={market} preview={market.preview} now={now} />}
-        {tab === "menu" && <MenuTab items={market.items} run={run} notify={notify} />}
+        {tab === "menu" && <MenuTab items={market.items} run={run} />}
         {tab === "screens" && <ScreensTab items={market.items} settings={market.settings} run={run} />}
         {tab === "market" && <MarketTab settings={market.settings} now={now} run={run} />}
       </main>

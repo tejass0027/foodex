@@ -1,7 +1,8 @@
 // Preview mode: used only while Supabase is not connected yet.
 // Runs a small simulated market inside the browser with the same rules as
 // the database, so every screen can be tried right after `npm run dev`.
-// Nothing is saved, and each browser tab has its own simulation.
+// Menu edits made in admin are kept in this browser (localStorage) and show
+// up in its other tabs; prices and orders are simulated separately per tab.
 
 import type { MarketSettings, MenuItem, Order, PricePoint } from "./types";
 
@@ -29,9 +30,56 @@ const SAMPLE: [string, string, string, number, number, number, 1 | 2][] = [
   ["Masala Chai", "Drinks", "0/04/Masala_Chai.JPG/960px-Masala_Chai.JPG", 30, 20, 50, 2],
 ];
 
-const STEP = 5;
 const DECAY_SECONDS = 60; // preview runs the fast "demo" market
 const HISTORY_POINTS = 40;
+const STORAGE_KEY = "foodex-preview-menu-v1";
+
+/** The parts of a dish that admin can edit (prices move by themselves). */
+export type MenuDef = Pick<
+  MenuItem,
+  "id" | "name" | "category" | "image_url" | "base_price" | "min_price" | "max_price" | "tv_screen" | "sort_order" | "is_active"
+>;
+type Saved = { items: MenuDef[]; settings?: Partial<MarketSettings> };
+
+const DEFAULT_SETTINGS: MarketSettings = {
+  pricing_paused: false,
+  demo_mode: true,
+  crash_until: null,
+  price_step: 5,
+  decay_seconds: 300,
+  demo_decay_seconds: DECAY_SECONDS,
+  gst_percent: 5,
+  tv_rotate_seconds: 15,
+  tv_page_size: 9,
+  timezone: "Asia/Kolkata",
+};
+
+function sampleDefs(): MenuDef[] {
+  return SAMPLE.map(([name, category, path, base_price, min_price, max_price, tv_screen], i) => ({
+    id: `preview-${i + 1}`,
+    name,
+    category,
+    image_url: W + path,
+    base_price,
+    min_price,
+    max_price,
+    tv_screen,
+    sort_order: i + 1,
+    is_active: true,
+  }));
+}
+
+function readSaved(): Saved | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 type Listener = () => void;
 
@@ -56,24 +104,17 @@ class PreviewMarket {
 
   constructor() {
     const now = Date.now();
-    const items: MenuItem[] = SAMPLE.map(([name, category, path, base, min, max, tv], i) => {
+    const saved = readSaved();
+    const settings = { ...DEFAULT_SETTINGS, ...saved?.settings };
+    const items: MenuItem[] = (saved?.items ?? sampleDefs()).map((def, i) => {
       // Start with some movement so the boards look alive straight away.
-      const offset = [3, -2, 2, 4, -3, 1, -1, 2, -2, 1, -4, 3, 0, 3, -3, -2, 1, 2][i] * STEP;
+      const offset = [3, -2, 2, 4, -3, 1, -1, 2, -2, 1, -4, 3, 0, 3, -3, -2, 1, 2][i % 18] * settings.price_step;
       return {
-        id: `preview-${i + 1}`,
-        name,
-        category,
-        image_url: W + path,
-        base_price: base,
-        current_price: Math.min(max, Math.max(min, base + offset)),
-        min_price: min,
-        max_price: max,
+        ...def,
+        current_price: clamp(def.base_price + offset, def.min_price, def.max_price),
         last_sold_at: null,
         timer_started_at: new Date(now - ((i * 7) % DECAY_SECONDS) * 1000).toISOString(),
         pre_crash_price: null,
-        tv_screen: tv,
-        sort_order: i + 1,
-        is_active: true,
       };
     });
     const history = new Map<string, PricePoint[]>();
@@ -83,26 +124,85 @@ class PreviewMarket {
       let price = item.current_price;
       for (let k = 0; k < HISTORY_POINTS; k++) {
         points.unshift({ price, at: now - k * 45_000 });
-        price = Math.min(item.max_price, Math.max(item.min_price, price + (Math.random() < 0.5 ? STEP : -STEP)));
+        price = clamp(price + (Math.random() < 0.5 ? 1 : -1) * settings.price_step, item.min_price, item.max_price);
       }
       history.set(item.id, points);
     }
-    this.snapshot = {
-      items,
-      history,
-      settings: {
-        pricing_paused: false,
-        demo_mode: true,
-        crash_until: null,
-        price_step: STEP,
-        decay_seconds: 300,
-        demo_decay_seconds: DECAY_SECONDS,
-        gst_percent: 5,
-        tv_rotate_seconds: 15,
-        tv_page_size: 9,
-        timezone: "Asia/Kolkata",
-      },
-    };
+    this.snapshot = { items, history, settings };
+
+    // Edits saved in another tab (e.g. admin) appear here too.
+    if (typeof window !== "undefined") {
+      window.addEventListener("storage", (e) => {
+        if (e.key !== STORAGE_KEY) return;
+        const next = readSaved();
+        this.applyMenu(next?.items ?? sampleDefs(), { ...DEFAULT_SETTINGS, ...next?.settings });
+      });
+    }
+  }
+
+  // Admin edits (preview mode only)
+
+  private definitions(): MenuDef[] {
+    return this.snapshot.items.map(
+      ({ id, name, category, image_url, base_price, min_price, max_price, tv_screen, sort_order, is_active }) => ({
+        id, name, category, image_url, base_price, min_price, max_price, tv_screen, sort_order, is_active,
+      }),
+    );
+  }
+
+  private save(defs: MenuDef[], settings: MarketSettings) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: defs, settings } satisfies Saved));
+    } catch {
+      throw new Error("This browser has no room left for more photos. Try a smaller photo, or connect Supabase.");
+    }
+    this.applyMenu(defs, settings);
+  }
+
+  /** Puts edited dishes into the live market, keeping each current price (moved inside its new range). */
+  private applyMenu(defs: MenuDef[], settings: MarketSettings) {
+    const now = new Date().toISOString();
+    const items = defs.map((def): MenuItem => {
+      const old = this.snapshot.items.find((i) => i.id === def.id);
+      return old
+        ? { ...old, ...def, current_price: clamp(old.current_price, def.min_price, def.max_price) }
+        : { ...def, current_price: def.base_price, last_sold_at: null, timer_started_at: now, pre_crash_price: null };
+    });
+    this.snapshot = { ...this.snapshot, settings };
+    this.commit(items);
+  }
+
+  /** Adds a dish (no id) or changes some fields of an existing one. */
+  saveItem(changes: Partial<MenuDef>) {
+    const defs = this.definitions();
+    if (changes.id) {
+      this.save(defs.map((d) => (d.id === changes.id ? { ...d, ...changes } : d)), this.snapshot.settings);
+      return;
+    }
+    const lastSort = Math.max(0, ...defs.map((d) => d.sort_order));
+    const added = { image_url: null, tv_screen: 1, is_active: true, ...changes, id: `preview-${Date.now()}`, sort_order: lastSort + 1 } as MenuDef;
+    this.save([...defs, added], this.snapshot.settings);
+  }
+
+  deleteItem(id: string) {
+    this.save(this.definitions().filter((d) => d.id !== id), this.snapshot.settings);
+  }
+
+  setScreens(assignments: { id: string; tv_screen: 1 | 2 }[]) {
+    const to = new Map(assignments.map((a) => [a.id, a.tv_screen]));
+    this.save(this.definitions().map((d) => ({ ...d, tv_screen: to.get(d.id) ?? d.tv_screen })), this.snapshot.settings);
+  }
+
+  updateSettings(changes: Partial<MarketSettings>) {
+    this.save(this.definitions(), { ...this.snapshot.settings, ...changes });
+  }
+
+  /** Back to the 18 sample dishes and default rules. */
+  resetSample() {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {}
+    this.applyMenu(sampleDefs(), DEFAULT_SETTINGS);
   }
 
   getSnapshot = () => this.snapshot;
@@ -134,24 +234,26 @@ class PreviewMarket {
 
   private tick() {
     const now = Date.now();
-    if (now >= this.nextDemoAt) {
+    const step = this.snapshot.settings.price_step;
+    const onSale = this.snapshot.items.filter((i) => i.is_active);
+    if (now >= this.nextDemoAt && onSale.length > 0) {
       this.nextDemoAt = now + 3000 + Math.random() * 5000;
       // Like the database demo: bargains get picked more often.
-      let pick = this.snapshot.items[0];
+      let pick = onSale[0];
       let best = Infinity;
-      for (const item of this.snapshot.items) {
-        const key = Math.random() * (item.current_price / item.base_price) ** 2;
+      for (const item of onSale) {
+        const key = Math.random() * (item.current_price / Math.max(1, item.base_price)) ** 2;
         if (key < best) [pick, best] = [item, key];
       }
       this.sell([{ item_id: pick.id, quantity: Math.random() < 0.25 ? 2 : 1 }], true);
     }
     const items = this.snapshot.items.map((item) => {
       const elapsed = (now - Date.parse(item.timer_started_at)) / 1000;
-      if (elapsed < DECAY_SECONDS) return item;
+      if (!item.is_active || elapsed < DECAY_SECONDS) return item;
       const periods = Math.floor(elapsed / DECAY_SECONDS);
       return {
         ...item,
-        current_price: Math.max(item.min_price, item.current_price - STEP * periods),
+        current_price: Math.max(item.min_price, item.current_price - step * periods),
         timer_started_at: new Date(Date.parse(item.timer_started_at) + periods * DECAY_SECONDS * 1000).toISOString(),
       };
     });
@@ -181,7 +283,7 @@ class PreviewMarket {
         if (!sold) return item;
         return {
           ...item,
-          current_price: Math.min(item.max_price, item.current_price + STEP * sold.quantity),
+          current_price: Math.min(item.max_price, item.current_price + this.snapshot.settings.price_step * sold.quantity),
           last_sold_at: now,
           timer_started_at: now,
         };

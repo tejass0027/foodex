@@ -35,8 +35,9 @@ npm run dev
 Then open **http://localhost:3000** in your browser.
 
 Until you connect a database (step 2), FoodEx runs in **Preview mode**: every screen works with
-18 sample dishes (9 per TV) and a simulated market inside your browser. Nothing is saved. A blue
-"PREVIEW" badge shows in the top bar.
+18 sample dishes (9 per TV) and a simulated market inside your browser. A blue "PREVIEW" badge
+shows in the top bar. You can already change dishes and photos in **admin → Menu**: in preview mode
+those changes are kept in this browser only (and show on its TV tabs). **Restore sample menu** undoes them.
 
 To stop the app, press `Ctrl + C` in the terminal.
 
@@ -94,7 +95,8 @@ Mark ready → Collected**. Turn on **Sound** to hear a chime for each new order
 
 **Admin (`/admin`)**:
 - **Sales**: today's revenue, orders, best sellers, revenue by hour, live price chart per dish, and every order (open its bill to reprint).
-- **Menu**: add, edit, hide or delete dishes, upload photos, set usual / lowest / highest price.
+- **Menu**: add, edit, hide or delete dishes, set usual / lowest / highest price, and change photos
+  (click a dish's photo, then **Change photo** to upload one from your phone or computer, or paste a web link).
 - **TV screens**: choose which dishes appear on TV 1 and which on TV 2 (or click *Split evenly by category*).
 - **Market controls**:
   - *Pause live pricing*: freezes all prices (orders still work).

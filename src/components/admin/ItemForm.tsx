@@ -5,30 +5,30 @@ import { FoodImage } from "@/components/FoodImage";
 import { Modal } from "@/components/Modal";
 import { Button, Field, Toggle, inputClass } from "./ui";
 import { api } from "@/lib/client-api";
+import { photoToDataUrl } from "@/lib/image";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { MenuItem } from "@/lib/types";
-import type { Notify, Run } from "./AdminApp";
+import type { Run } from "./AdminApp";
 
 type Props = {
   item: MenuItem | "new" | null;
   items: MenuItem[];
   onClose: () => void;
   run: Run;
-  notify: Notify;
 };
 
 const roundTo5 = (n: number) => Math.max(0, Math.round(n / 5) * 5);
 
 /** Add / edit dialog for one dish. */
-export function ItemForm({ item, items, onClose, run, notify }: Props) {
+export function ItemForm({ item, items, onClose, run }: Props) {
   return (
     <Modal open={item !== null} onClose={onClose} className="max-w-2xl">
-      {item !== null && <FormBody key={item === "new" ? "new" : item.id} item={item} items={items} onClose={onClose} run={run} notify={notify} />}
+      {item !== null && <FormBody key={item === "new" ? "new" : item.id} item={item} items={items} onClose={onClose} run={run} />}
     </Modal>
   );
 }
 
-function FormBody({ item, items, onClose, run, notify }: Props & { item: MenuItem | "new" }) {
+function FormBody({ item, items, onClose, run }: Props & { item: MenuItem | "new" }) {
   const isNew = item === "new";
   const lighterScreen: 1 | 2 =
     items.filter((i) => i.tv_screen === 1).length <= items.filter((i) => i.tv_screen === 2).length ? 1 : 2;
@@ -59,16 +59,17 @@ function FormBody({ item, items, onClose, run, notify }: Props & { item: MenuIte
   }
 
   async function upload(file: File) {
-    if (!isSupabaseConfigured) {
-      notify("Preview mode: connect Supabase to upload photos.", "error");
-      return;
-    }
     setUploading(true);
-    const form = new FormData();
-    form.append("file", file);
+    setError(null);
     try {
-      const { url } = await api<{ url: string }>("/api/admin/upload", { form });
-      setImageUrl(url);
+      if (isSupabaseConfigured) {
+        const form = new FormData();
+        form.append("file", file);
+        setImageUrl((await api<{ url: string }>("/api/admin/upload", { form })).url);
+      } else {
+        // Preview mode: keep a small copy of the photo in this browser.
+        setImageUrl(await photoToDataUrl(file));
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -115,11 +116,20 @@ function FormBody({ item, items, onClose, run, notify }: Props & { item: MenuIte
             type="file"
             accept="image/jpeg,image/png,image/webp"
             className="hidden"
-            onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = ""; // lets the same photo be picked again
+              if (file) upload(file);
+            }}
           />
           <Button type="button" className="w-full" onClick={() => fileInput.current?.click()} disabled={uploading}>
-            {uploading ? "Uploading…" : "Upload photo"}
+            {uploading ? "Uploading…" : imageUrl ? "Change photo" : "Upload photo"}
           </Button>
+          {imageUrl && (
+            <button type="button" onClick={() => setImageUrl("")} className="w-full text-xs font-semibold text-muted hover:text-up">
+              Remove photo
+            </button>
+          )}
         </div>
 
         <div className="space-y-4">
@@ -135,7 +145,12 @@ function FormBody({ item, items, onClose, run, notify }: Props & { item: MenuIte
             </datalist>
           </Field>
           <Field label="Photo link" hint="Or upload a photo on the left.">
-            <input className={inputClass} value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…" />
+            <input
+              className={inputClass}
+              value={imageUrl.startsWith("data:") ? "" : imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              placeholder={imageUrl.startsWith("data:") ? "Photo uploaded ✓ (or paste a link to replace it)" : "https://…"}
+            />
           </Field>
         </div>
       </div>

@@ -6,10 +6,10 @@ import { ItemForm } from "./ItemForm";
 import { Button, Card, ConfirmModal, Toggle } from "./ui";
 import { formatPrice, priceChange, sortForMenu } from "@/lib/market";
 import type { MenuItem } from "@/lib/types";
-import type { Notify, Run } from "./AdminApp";
+import type { Run } from "./AdminApp";
 
 /** Add, edit, hide and delete dishes. */
-export function MenuTab({ items, run, notify }: { items: MenuItem[]; run: Run; notify: Notify }) {
+export function MenuTab({ items, run }: { items: MenuItem[]; run: Run }) {
   const [editing, setEditing] = useState<MenuItem | "new" | null>(null);
   const [deleting, setDeleting] = useState<MenuItem | null>(null);
   const menu = sortForMenu(items);
@@ -45,7 +45,19 @@ export function MenuTab({ items, run, notify }: { items: MenuItem[]; run: Run; n
                   <tr key={item.id} className={item.is_active ? "" : "opacity-50"}>
                     <td className="px-2 py-2.5">
                       <div className="flex items-center gap-3">
-                        <FoodImage src={item.image_url} name={item.name} className="h-12 w-12 shrink-0 rounded-xl text-[0.6rem]" />
+                        <button
+                          type="button"
+                          onClick={() => setEditing(item)}
+                          className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-xl"
+                          title="Change photo"
+                        >
+                          <FoodImage src={item.image_url} name={item.name} className="h-full w-full rounded-xl text-[0.6rem]" />
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/60 text-[10px] font-bold uppercase leading-tight text-white opacity-0 transition group-hover:opacity-100">
+                            Change
+                            <br />
+                            photo
+                          </span>
+                        </button>
                         <div className="min-w-0">
                           <div className="truncate font-semibold">{item.name}</div>
                           <div className="text-xs text-muted">{item.category}</div>
@@ -99,7 +111,6 @@ export function MenuTab({ items, run, notify }: { items: MenuItem[]; run: Run; n
         items={menu}
         onClose={() => setEditing(null)}
         run={run}
-        notify={notify}
       />
       <ConfirmModal
         open={deleting !== null}
