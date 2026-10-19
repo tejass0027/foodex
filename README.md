@@ -70,6 +70,9 @@ You choose how many dishes fit on one TV page: **4, 6, 9, 12 or 16**. Fewer dish
 bigger text that's readable from further away; more dishes suits a smaller screen viewed up
 close. If a TV has more dishes than fit on one page, it switches pages every 15 seconds.
 
+With 16, the screen becomes a 4 × 4 grid: dishes stay in category order and each photo carries
+a small gold tag with its category.
+
 On a 45-inch TV, prices are readable from about this far away:
 
 | Dishes per page | Prices readable up to |
@@ -78,7 +81,7 @@ On a 45-inch TV, prices are readable from about this far away:
 | 6 | about 4 m |
 | 9 (normal) | about 3.4 m |
 | 12 | about 3 m |
-| 16 | about 2.5 m |
+| 16 (4 × 4 grid) | about 2.5 m |
 
 ---
 

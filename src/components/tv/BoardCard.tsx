@@ -15,6 +15,8 @@ type Props = {
   now: number;
   history: PricePoint[];
   layout?: CardLayout;
+  /** Gold category tag on the photo, for grids without category rows. */
+  showCategory?: boolean;
 };
 
 /**
@@ -31,7 +33,7 @@ const SIDE_STYLES = {
 } as const;
 
 /** One dish on the TV 1 / TV 2 price board. Text scales with the card width. */
-export function BoardCard({ item, settings, now, history, layout = "large" }: Props) {
+export function BoardCard({ item, settings, now, history, layout = "large", showCategory = false }: Props) {
   const change = priceChange(item);
   const flash = usePriceFlash(item.current_price);
   const tone = change.direction === "up" ? "text-up" : change.direction === "down" ? "text-down" : "text-text";
@@ -50,7 +52,14 @@ export function BoardCard({ item, settings, now, history, layout = "large" }: Pr
     return (
       <div className={`${frame} items-center ${s.gap}`}>
         <FlashOverlay flash={flash} price={item.current_price} />
-        <FoodImage src={item.image_url} name={item.name} className={`${s.image} shrink-0 rounded-[1rem]`} />
+        <div className={`relative ${s.image} shrink-0`}>
+          <FoodImage src={item.image_url} name={item.name} className="h-full w-full rounded-[1rem]" />
+          {showCategory && (
+            <span className="absolute inset-x-[0.5rem] bottom-[0.5rem] rounded-[0.7rem] bg-ink/85 px-[0.5rem] py-[0.2rem] text-center text-[1.05rem] font-bold uppercase leading-[1.15] tracking-[0.04em] text-gold backdrop-blur">
+              {item.category}
+            </span>
+          )}
+        </div>
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-[0.5rem]">
           <h2 className={`${s.name} font-display font-bold leading-[1.08] tracking-tight`}>{item.name}</h2>
           {layout === "compact" && (

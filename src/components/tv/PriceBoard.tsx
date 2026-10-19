@@ -7,7 +7,7 @@ import { MarketHeader } from "@/components/MarketHeader";
 import { BoardCard, type CardLayout } from "./BoardCard";
 import { CrashBanner } from "./CrashBanner";
 import { TvLoading, TvShell } from "./TvShell";
-import { PAGE_GRID, boardPages, decaySeconds, formatPrice, isCrashActive, isPageSize, pageSize, sortForMenu } from "@/lib/market";
+import { PAGE_GRID, boardPages, decaySeconds, formatPrice, isCrashActive, isPageSize, pageSize, sortForMenu, type BoardGroup } from "@/lib/market";
 import { useMarket, useServerNow } from "@/lib/use-market";
 
 /** Card style for a page with this many columns and rows. */
@@ -31,6 +31,10 @@ function gridFor(perPage: number, categorySizes: number[]) {
   return { cols, rows };
 }
 
+function chunk<T>(list: T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+}
+
 /**
  * TV 1 and TV 2: the live menu, split between the two screens in admin, one row per category.
  * screen "all" shows the whole menu on one display.
@@ -44,11 +48,23 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
 
   const items = sortForMenu(market.items.filter((i) => i.is_active && (screen === "all" || i.tv_screen === screen)));
   const perPage = isPageSize(perOverride) ? perOverride : pageSize(settings);
-  const perCategory = new Map<string, number>();
-  for (const item of items) perCategory.set(item.category, (perCategory.get(item.category) ?? 0) + 1);
-  const categorySizes = [...perCategory.values()];
-  const { cols, rows: rowsPerPage } = gridFor(perPage, categorySizes);
-  const pages = boardPages(items, cols, rowsPerPage);
+  // 16 per page is a true 4 × 4 grid: dishes stay in category order and each card shows its
+  // category. Other sizes give every category its own labelled row(s).
+  const fourByFour = perPage === 16;
+  let cols: number;
+  let rowsPerPage: number;
+  let pages: BoardGroup[][];
+  if (fourByFour) {
+    cols = 4;
+    rowsPerPage = 4;
+    pages = chunk(chunk(items, cols), rowsPerPage).map((rows) => [{ category: "", rows }]);
+  } else {
+    const perCategory = new Map<string, number>();
+    for (const item of items) perCategory.set(item.category, (perCategory.get(item.category) ?? 0) + 1);
+    ({ cols, rows: rowsPerPage } = gridFor(perPage, [...perCategory.values()]));
+    pages = boardPages(items, cols, rowsPerPage);
+  }
+  const labelColumn = !fourByFour;
   const pageCount = Math.max(1, pages.length);
   const [page, setPage] = useState(0);
   const current = page % pageCount;
@@ -92,7 +108,7 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
               key={current}
               className={`grid h-full ${gap}`}
               style={{
-                gridTemplateColumns: `9.5rem repeat(${cols}, minmax(0, 1fr))`,
+                gridTemplateColumns: `${labelColumn ? "9.5rem " : ""}repeat(${cols}, minmax(0, 1fr))`,
                 gridTemplateRows: `repeat(${shownRows}, minmax(0, 1fr))`,
               }}
               initial={{ opacity: 0, x: 60 }}
@@ -102,17 +118,18 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
             >
               {groups.map((group, g) => (
                 <Fragment key={group.category + group.rows[0][0].id}>
-                  <CategoryLabel name={group.category} row={startRows[g]} rows={group.rows.length} />
+                  {labelColumn && <CategoryLabel name={group.category} row={startRows[g]} rows={group.rows.length} />}
                   {group.rows.map((row, r) => (
                     <Fragment key={row[0].id}>
                       {row.map((item, i) => (
-                        <div key={item.id} className="grid min-h-0 min-w-0" style={{ gridColumn: i + 2, gridRow: startRows[g] + r }}>
+                        <div key={item.id} className="grid min-h-0 min-w-0" style={{ gridColumn: i + (labelColumn ? 2 : 1), gridRow: startRows[g] + r }}>
                           <BoardCard
                             item={item}
                             settings={settings}
                             now={now}
                             history={market.history.get(item.id) ?? []}
                             layout={layout}
+                            showCategory={fourByFour}
                           />
                         </div>
                       ))}
