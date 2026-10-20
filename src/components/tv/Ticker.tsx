@@ -2,15 +2,15 @@ import { formatPercent, formatPrice, priceChange, sortForMenu } from "@/lib/mark
 import type { MenuItem } from "@/lib/types";
 
 /** Stock-exchange style ticker tape with every dish. */
-export function Ticker({ items }: { items: MenuItem[] }) {
+export function Ticker({ items, crash = false }: { items: MenuItem[]; crash?: boolean }) {
   const list = sortForMenu(items.filter((i) => i.is_active));
   const entries = list.map((item) => {
     const c = priceChange(item);
-    const color = c.direction === "up" ? "text-up" : c.direction === "down" ? "text-down" : "text-muted";
+    const color = crash || c.direction === "up" ? "text-up" : c.direction === "down" ? "text-down" : "text-muted";
     return (
       <span key={item.id} className="flex shrink-0 items-center gap-[0.9rem] px-[2.4rem]">
         <span className="font-semibold uppercase tracking-[0.04em] text-text">{item.name}</span>
-        <span className="tabular font-display font-bold text-text">{formatPrice(item.current_price)}</span>
+        <span className={`tabular font-display font-bold ${crash ? "text-up" : "text-text"}`}>{formatPrice(item.current_price)}</span>
         <span className={`tabular font-display font-bold ${color}`}>
           {c.direction === "up" ? "▲" : c.direction === "down" ? "▼" : "■"} {formatPercent(c.percent)}
         </span>
@@ -21,9 +21,13 @@ export function Ticker({ items }: { items: MenuItem[] }) {
 
   return (
     <div className="flex h-[5.5rem] shrink-0 items-stretch border-t border-line bg-panel text-[1.9rem]">
-      <span className="z-10 flex shrink-0 items-center gap-[0.8rem] bg-gold px-[2rem] font-display font-bold uppercase tracking-[0.1em] text-ink">
-        <span className="h-[0.8rem] w-[0.8rem] animate-live rounded-full bg-ink" />
-        FoodEx Live
+      <span
+        className={`z-10 flex shrink-0 items-center gap-[0.8rem] px-[2rem] font-display font-bold uppercase tracking-[0.1em] ${
+          crash ? "bg-up text-white" : "bg-gold text-ink"
+        }`}
+      >
+        <span className={`h-[0.8rem] w-[0.8rem] animate-live rounded-full ${crash ? "bg-white" : "bg-ink"}`} />
+        {crash ? "Crash prices" : "FoodEx Live"}
       </span>
       <div className="relative flex min-w-0 flex-1 items-center overflow-hidden">
         {list.length > 0 && (

@@ -52,12 +52,12 @@ export function RankingsBoard() {
         <TvLoading />
       ) : (
         <main className="grid min-h-0 flex-1 grid-cols-2 gap-[2rem] px-[3rem] py-[2rem]">
-          <RankPanel kind="low" items={lowest} />
-          <RankPanel kind="high" items={highest} />
+          <RankPanel kind="low" items={lowest} crash={crash} />
+          <RankPanel kind="high" items={highest} crash={crash} />
         </main>
       )}
 
-      <Ticker items={market.items} />
+      <Ticker items={market.items} crash={crash} />
     </TvShell>
   );
 }
@@ -83,8 +83,15 @@ const PANEL = {
   },
 } as const;
 
-function RankPanel({ kind, items }: { kind: Kind; items: MenuItem[] }) {
-  const p = PANEL[kind];
+const CRASH_COLORS = {
+  frame: "border-up/45 bg-gradient-to-b from-up/[0.16] via-panel to-panel",
+  accent: "text-up",
+  glow: "drop-shadow-[0_0_1.6rem_rgb(255_77_94/0.55)]",
+};
+
+function RankPanel({ kind, items, crash }: { kind: Kind; items: MenuItem[]; crash: boolean }) {
+  // During a Market Crash both sides turn red.
+  const p = { ...PANEL[kind], ...(crash ? CRASH_COLORS : {}) };
   return (
     <section className={`flex min-h-0 flex-col rounded-[2rem] border p-[1.8rem] ${p.frame}`}>
       <div className="mb-[1.4rem] flex flex-col gap-[0.5rem] px-[0.6rem]">
@@ -99,7 +106,7 @@ function RankPanel({ kind, items }: { kind: Kind; items: MenuItem[] }) {
       <ol className="grid min-h-0 flex-1 gap-[1rem]" style={{ gridTemplateRows: "repeat(5, minmax(0, 1fr))" }}>
         <AnimatePresence initial={false} mode="popLayout">
           {items.map((item, index) => (
-            <RankRow key={item.id} item={item} rank={index + 1} kind={kind} />
+            <RankRow key={item.id} item={item} rank={index + 1} kind={kind} crash={crash} />
           ))}
         </AnimatePresence>
       </ol>
@@ -107,8 +114,8 @@ function RankPanel({ kind, items }: { kind: Kind; items: MenuItem[] }) {
   );
 }
 
-function RankRow({ item, rank, kind }: { item: MenuItem; rank: number; kind: Kind }) {
-  const p = PANEL[kind];
+function RankRow({ item, rank, kind, crash }: { item: MenuItem; rank: number; kind: Kind; crash: boolean }) {
+  const p = { ...PANEL[kind], ...(crash ? CRASH_COLORS : {}) };
   const change = priceChange(item);
   const flash = usePriceFlash(item.current_price);
   const first = rank === 1;
@@ -126,7 +133,13 @@ function RankRow({ item, rank, kind }: { item: MenuItem; rank: number; kind: Kin
       exit={{ opacity: 0, scale: 0.92 }}
       transition={{ type: "spring", stiffness: 170, damping: 24 }}
       className={`relative flex min-h-0 items-center gap-[1.3rem] overflow-hidden rounded-[1.4rem] border px-[1.4rem] ${
-        first ? "border-gold/60 bg-gold/[0.07] shadow-[0_0_2.4rem_rgb(246_196_83/0.12)]" : "border-line bg-panel-2/80"
+        first
+          ? crash
+            ? "border-up/60 bg-up/[0.1] shadow-[0_0_2.4rem_rgb(255_77_94/0.18)]"
+            : "border-gold/60 bg-gold/[0.07] shadow-[0_0_2.4rem_rgb(246_196_83/0.12)]"
+          : crash
+            ? "border-up/25 bg-up/[0.05]"
+            : "border-line bg-panel-2/80"
       }`}
     >
       <AnimatePresence>
@@ -144,7 +157,7 @@ function RankRow({ item, rank, kind }: { item: MenuItem; rank: number; kind: Kin
 
       <span
         className={`tabular flex h-[4.4rem] w-[4.4rem] shrink-0 items-center justify-center rounded-full font-display text-[2.4rem] font-bold ${
-          first ? "bg-gold text-ink" : "bg-line text-text"
+          first ? (crash ? "bg-up text-white" : "bg-gold text-ink") : "bg-line text-text"
         }`}
       >
         {rank}
@@ -153,7 +166,11 @@ function RankRow({ item, rank, kind }: { item: MenuItem; rank: number; kind: Kin
       <FoodImage src={item.image_url} name={item.name} className="aspect-square h-[72%] shrink-0 rounded-[1rem]" />
 
       {first && (
-        <span className="absolute right-[1.4rem] top-0 rounded-b-[0.7rem] bg-gold px-[1rem] py-[0.15rem] font-display text-[1.3rem] font-bold uppercase tracking-[0.1em] text-ink">
+        <span
+          className={`absolute right-[1.4rem] top-0 rounded-b-[0.7rem] px-[1rem] py-[0.15rem] font-display text-[1.3rem] font-bold uppercase tracking-[0.1em] ${
+            crash ? "bg-up text-white" : "bg-gold text-ink"
+          }`}
+        >
           {p.badge}
         </span>
       )}

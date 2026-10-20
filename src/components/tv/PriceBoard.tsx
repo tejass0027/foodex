@@ -105,6 +105,7 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
         <TvLoading label={screen === "all" ? "No dishes on sale yet. Add them in admin." : `No dishes on screen ${screen} yet. Add them in admin.`} />
       ) : (
         <main className="relative min-h-0 flex-1 px-[3rem] py-[1.8rem]">
+          {crash && <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(255_77_94/0.12),transparent_70%)]" />}
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={current}
@@ -120,7 +121,7 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
             >
               {groups.map((group, g) => (
                 <Fragment key={group.category + group.rows[0][0].id}>
-                  {labelColumn && <CategoryLabel name={group.category} row={startRows[g]} rows={group.rows.length} />}
+                  {labelColumn && <CategoryLabel name={group.category} row={startRows[g]} rows={group.rows.length} crash={crash} />}
                   {group.rows.map((row, r) => (
                     <Fragment key={row[0].id}>
                       {row.map((item, i) => (
@@ -132,6 +133,7 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
                             history={market.history.get(item.id) ?? []}
                             layout={layout}
                             showCategory={fourByFour}
+                            crash={crash}
                           />
                         </div>
                       ))}
@@ -175,18 +177,20 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
 }
 
 /** Gold label at the start of each category's row(s). */
-function CategoryLabel({ name, row, rows }: { name: string; row: number; rows: number }) {
+function CategoryLabel({ name, row, rows, crash }: { name: string; row: number; rows: number; crash: boolean }) {
   // Shrink long words (e.g. "DESSERTS") so they fit the 9.5rem label without breaking mid-word.
   const longestWord = Math.max(...name.split(" ").map((w) => w.length));
   const fontRem = Math.min(1.75, 11.4 / longestWord);
   return (
     <div
-      className="flex min-h-0 flex-col justify-center gap-[0.9rem] rounded-[1.4rem] border border-gold/25 bg-gradient-to-b from-gold/[0.13] to-gold/[0.03] px-[0.8rem]"
+      className={`flex min-h-0 flex-col justify-center gap-[0.9rem] rounded-[1.4rem] border px-[0.8rem] transition-colors duration-700 ${
+        crash ? "border-up/40 bg-gradient-to-b from-up/[0.2] to-up/[0.05]" : "border-gold/25 bg-gradient-to-b from-gold/[0.13] to-gold/[0.03]"
+      }`}
       style={{ gridColumn: 1, gridRow: `${row} / span ${rows}` }}
     >
-      <span className="h-[0.35rem] w-[2.6rem] rounded-full bg-gold" />
+      <span className={`h-[0.35rem] w-[2.6rem] rounded-full ${crash ? "bg-up" : "bg-gold"}`} />
       <span
-        className="font-display font-bold uppercase leading-[1.1] tracking-[0.02em] text-gold [word-break:keep-all]"
+        className={`font-display font-bold uppercase leading-[1.1] tracking-[0.02em] [word-break:keep-all] ${crash ? "text-up" : "text-gold"}`}
         style={{ fontSize: `${fontRem}rem` }}
       >
         {name}

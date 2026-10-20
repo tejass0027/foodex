@@ -1,7 +1,7 @@
 import type { PricePoint } from "@/lib/types";
 
 /** Tiny price chart. Red when the line ends higher than it started, green when lower. */
-export function Sparkline({ points, className = "" }: { points: PricePoint[]; className?: string }) {
+export function Sparkline({ points, className = "", red = false }: { points: PricePoint[]; className?: string; red?: boolean }) {
   if (points.length < 2) return null;
   const prices = points.map((p) => p.price);
   const min = Math.min(...prices);
@@ -11,8 +11,8 @@ export function Sparkline({ points, className = "" }: { points: PricePoint[]; cl
   const line = coords.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
   const rising = prices[prices.length - 1] > prices[0];
   const falling = prices[prices.length - 1] < prices[0];
-  const color = rising ? "var(--color-up)" : falling ? "var(--color-down)" : "var(--color-muted)";
-  const id = `spark-${rising ? "up" : falling ? "down" : "flat"}`;
+  const color = red || rising ? "var(--color-up)" : falling ? "var(--color-down)" : "var(--color-muted)";
+  const id = `spark-${red || rising ? "up" : falling ? "down" : "flat"}`;
   return (
     <svg viewBox="0 0 100 30" preserveAspectRatio="none" className={className} aria-hidden>
       <defs>

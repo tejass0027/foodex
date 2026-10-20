@@ -135,8 +135,10 @@ Protected by its own password, separate from the staff password.
 - **Pause live pricing**: freezes all prices; orders still work.
 - **Market Crash ⚡**: every dish drops to its lowest price for as many minutes as you choose.
   The moment it starts, every TV flashes a full-screen **"MARKET CRASH 📉"** alert with falling
-  arrows while all the prices roll down to their minimum. Then a red banner counts down until the
-  crash ends, and prices go back to exactly where they were. While the crash is on, orders don't
+  arrows while all the prices roll down to their minimum. While the crash is on, **everything on the TVs
+  turns red**: prices, badges, cards, category labels, both sides of TV 3 and the ticker tape. A red
+  banner counts down until the crash ends, then prices go back to exactly where they were and the
+  normal colours return. While the crash is on, orders don't
   push prices up. Great for a happy hour or a slow afternoon.
 - **Demo mode**: pretend customers order every few seconds and prices drop every minute. Use it
   to show FoodEx to other restaurant owners. Demo orders never reach the kitchen and don't count
