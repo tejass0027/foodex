@@ -22,7 +22,8 @@ create table if not exists public.settings (
   id                  smallint primary key default 1 check (id = 1),
   pricing_paused      boolean      not null default false,
   demo_mode           boolean      not null default false,
-  crash_until         timestamptz,
+  crash_active        boolean      not null default false, -- Market Crash on (no time limit)
+  crash_until         timestamptz,                         -- no longer used; kept so older databases still load
   price_step          numeric(10,2) not null default 5,    -- ₹ up per unit sold / down per idle period
   decay_seconds       integer      not null default 300,  -- idle time before a price drop (5 min)
   demo_decay_seconds  integer      not null default 60,   -- faster market while demo mode is on
@@ -35,6 +36,7 @@ create table if not exists public.settings (
 -- Added after the first release; makes older databases match when this file is run again.
 alter table public.settings add column if not exists tv_page_size integer not null default 9
   check (tv_page_size in (4, 6, 9, 12, 16));
+alter table public.settings add column if not exists crash_active boolean not null default false;
 insert into public.settings (id) values (1) on conflict (id) do nothing;
 
 -- Internal bookkeeping for the scheduler (not visible to browsers).
@@ -55,7 +57,7 @@ create table if not exists public.menu_items (
   max_price         numeric(10,2) not null,
   last_sold_at      timestamptz,
   timer_started_at  timestamptz   not null default now(),  -- start of the current "no sale" window
-  pre_crash_price   numeric(10,2),                         -- remembered during a Market Crash
+  pre_crash_price   numeric(10,2),                         -- no longer used; kept for older databases
   tv_screen         smallint      not null default 1 check (tv_screen in (1, 2)),
   sort_order        integer       not null default 0,
   is_active         boolean       not null default true,
@@ -160,7 +162,6 @@ returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   v_settings  public.settings;
-  v_crash     boolean;
   v_date      date;
   v_line      record;
   v_item      public.menu_items;
@@ -176,7 +177,6 @@ begin
   end if;
 
   select * into v_settings from public.settings where id = 1;
-  v_crash := v_settings.crash_until is not null and v_settings.crash_until > now();
   v_date  := (now() at time zone v_settings.timezone)::date;
 
   perform 1 from public.menu_items
@@ -235,10 +235,11 @@ begin
          (l->>'unit_price')::numeric, (l->>'line_total')::numeric
     from jsonb_array_elements(v_lines) l;
 
-  -- Prices are frozen while live pricing is paused or a Market Crash is on.
+  -- Prices are frozen while live pricing is paused. During a Market Crash orders push
+  -- prices back up as usual.
   update public.menu_items m
      set current_price = case
-           when v_settings.pricing_paused or v_crash then m.current_price
+           when v_settings.pricing_paused then m.current_price
            else least(m.max_price, m.current_price + v_settings.price_step * (l->>'quantity')::integer)
          end,
          last_sold_at     = now(),
@@ -263,8 +264,8 @@ $$;
 --  tick: the market heartbeat. Run by the scheduler every few seconds
 --  (and by the TV screens as a backup). Safe to call any number of times.
 --
---  1. Ends a Market Crash whose time is up (prices go back to where
---     they were before the crash).
+--  1. Ends a Market Crash once customers have bought every dish back up to
+--     at least its usual price.
 --  2. Demo mode: places a random simulated order now and then.
 --  3. Price drops: every item not sold for decay_seconds drops by
 --     price_step (never below min_price) and its timer restarts.
@@ -285,9 +286,10 @@ begin
 
   select * into v_settings from public.settings where id = 1;
 
-  if v_settings.crash_until is not null and v_settings.crash_until <= now() then
-    perform public.end_crash();
-    select * into v_settings from public.settings where id = 1;
+  if v_settings.crash_active and not exists (
+    select 1 from public.menu_items where is_active and current_price < base_price
+  ) then
+    update public.settings set crash_active = false, updated_at = now() where id = 1;
   end if;
 
   if v_settings.demo_mode and (v_state.demo_next_at is null or v_state.demo_next_at <= now()) then
@@ -305,7 +307,7 @@ begin
     update public.market_state set demo_next_at = now() + make_interval(secs => 3 + random() * 5) where id = 1;
   end if;
 
-  if not v_settings.pricing_paused and v_settings.crash_until is null then
+  if not v_settings.pricing_paused then
     v_decay := case when v_settings.demo_mode then v_settings.demo_decay_seconds else v_settings.decay_seconds end;
 
     -- Items being sold right now are skipped (their timer is about to restart anyway).
@@ -358,40 +360,30 @@ end $$;
 create or replace function public.reset_prices() returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  update public.settings set crash_until = null, updated_at = now() where id = 1;
+  update public.settings set crash_active = false, crash_until = null, updated_at = now() where id = 1;
   update public.menu_items
      set current_price = base_price, pre_crash_price = null, timer_started_at = now()
    where id in (select id from public.menu_items order by id for update);
 end $$;
 
--- Market Crash: every price falls to its minimum for p_minutes, then
--- returns to what it was before. Calling again while active extends it.
-create or replace function public.start_crash(p_minutes integer) returns void
+-- Market Crash: every price falls to its minimum right now. There is no time
+-- limit: orders push prices back up as usual, and the crash ends by itself once
+-- every dish is back to at least its usual price (see tick), or when ended in admin.
+drop function if exists public.start_crash(integer);
+create or replace function public.start_crash() returns void
 language plpgsql security definer set search_path = public as $$
-declare
-  v_already boolean;
 begin
-  if p_minutes is null or p_minutes < 1 or p_minutes > 240 then
-    raise exception 'INVALID_MINUTES';
-  end if;
-
-  select crash_until is not null into v_already from public.settings where id = 1 for update;
-  update public.settings set crash_until = now() + make_interval(mins => p_minutes), updated_at = now() where id = 1;
-
-  if not v_already then
-    update public.menu_items
-       set pre_crash_price = current_price, current_price = min_price, timer_started_at = now()
-     where id in (select id from public.menu_items order by id for update);
-  end if;
+  update public.settings set crash_active = true, crash_until = null, updated_at = now() where id = 1;
+  update public.menu_items
+     set current_price = min_price, pre_crash_price = null, timer_started_at = now()
+   where id in (select id from public.menu_items order by id for update);
 end $$;
 
+-- Ends the crash look on the screens. Prices stay where customers have taken them.
 create or replace function public.end_crash() returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  update public.settings set crash_until = null, updated_at = now() where id = 1;
-  update public.menu_items
-     set current_price = coalesce(pre_crash_price, current_price), pre_crash_price = null, timer_started_at = now()
-   where id in (select id from public.menu_items order by id for update);
+  update public.settings set crash_active = false, crash_until = null, updated_at = now() where id = 1;
 end $$;
 
 -- Last p_points prices of every item, oldest first (for the charts).
@@ -438,7 +430,7 @@ revoke execute on function public.restart_all_timers()         from public, anon
 revoke execute on function public.set_pricing_paused(boolean)  from public, anon, authenticated;
 revoke execute on function public.set_demo_mode(boolean)       from public, anon, authenticated;
 revoke execute on function public.reset_prices()               from public, anon, authenticated;
-revoke execute on function public.start_crash(integer)         from public, anon, authenticated;
+revoke execute on function public.start_crash()                from public, anon, authenticated;
 revoke execute on function public.end_crash()                  from public, anon, authenticated;
 grant  execute on function public.tick()                       to anon, authenticated;
 grant  execute on function public.recent_history(integer)      to anon, authenticated;

@@ -24,8 +24,8 @@ export function formatPercent(percent: number): string {
   return `${Math.abs(percent).toFixed(1)}%`;
 }
 
-export function isCrashActive(settings: MarketSettings | null, now: number): boolean {
-  return Boolean(settings?.crash_until && Date.parse(settings.crash_until) > now);
+export function isCrashActive(settings: MarketSettings | null): boolean {
+  return Boolean(settings?.crash_active);
 }
 
 export function decaySeconds(settings: MarketSettings): number {
@@ -42,8 +42,10 @@ export type DropStatus =
 /** How long until this item's next ₹ drop, as shown on the boards. */
 export function dropStatus(item: MenuItem, settings: MarketSettings | null, now: number): DropStatus {
   if (!settings) return { kind: "unknown" };
-  if (isCrashActive(settings, now)) return { kind: "crash" };
   if (settings.pricing_paused) return { kind: "paused" };
+  // During a crash, dishes still at their lowest show "Crash price!"; ones customers have
+  // already bought back up count down to their next drop as usual.
+  if (isCrashActive(settings) && item.current_price <= item.min_price) return { kind: "crash" };
   if (item.current_price <= item.min_price) return { kind: "floor" };
   const period = decaySeconds(settings);
   const elapsed = (now - Date.parse(item.timer_started_at)) / 1000;

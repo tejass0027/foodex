@@ -237,43 +237,64 @@ test("paused pricing: no rises, no drops; resuming restarts timers", async () =>
   assert.equal(num((await item("Masala Dosa")).current_price), 90, "fresh timer after resume, no instant drop");
 });
 
-test("Market Crash: all prices at minimum, then back to where they were", async () => {
+test("Market Crash: every price drops to its minimum, with no time limit", async () => {
   const roll = await item("Chicken Kathi Roll");
   await order([{ item_id: roll.id, quantity: 2 }]); // 120 → 130
-  await q("select start_crash(10)");
+  await q("select start_crash()");
 
-  const crashed = await q("select current_price, min_price from menu_items");
-  for (const r of crashed) assert.equal(num(r.current_price), num(r.min_price));
+  assert.equal((await one("select crash_active from settings")).crash_active, true);
+  for (const r of await q("select current_price, min_price from menu_items")) {
+    assert.equal(num(r.current_price), num(r.min_price));
+  }
 
-  const o = await order([{ item_id: roll.id, quantity: 1 }]);
-  assert.equal(num(o.items[0].unit_price), 90, "customers pay the crash price");
-  assert.equal(num((await item("Chicken Kathi Roll")).current_price), 90, "price stays at min during the crash");
-
-  await q("update settings set crash_until = now() - interval '1 second'");
+  // Hours later, without orders, the crash is still on and prices stay at the bottom.
+  await q("update menu_items set timer_started_at = now() - interval '3 hours'");
   await q("select tick()");
-  assert.equal((await one("select crash_until from settings")).crash_until, null, "crash ended");
-  assert.equal(num((await item("Chicken Kathi Roll")).current_price), 130, "restored pre-crash price");
-  assert.equal(num((await item("Masala Dosa")).current_price), 90);
+  assert.equal((await one("select crash_active from settings")).crash_active, true, "no time limit");
+  assert.equal(num((await item("Masala Dosa")).current_price), 65);
 });
 
-test("starting a crash twice extends it without losing the pre-crash prices", async () => {
-  await q("select start_crash(5)");
-  await q("select start_crash(10)");
+test("during a crash, orders push prices back up as usual", async () => {
+  await q("select start_crash()");
+  const roll = await item("Chicken Kathi Roll"); // min 90
+  const o = await order([{ item_id: roll.id, quantity: 3 }]);
+  assert.equal(num(o.items[0].unit_price), 90, "customers pay the crash price");
+  assert.equal(num((await item("Chicken Kathi Roll")).current_price), 105, "3 orders → +₹15");
+});
+
+test("the crash ends by itself once every dish is back to its usual price", async () => {
+  await q("select start_crash()");
+  // Customers buy everything back up except one dish...
+  await q("update menu_items set current_price = base_price where name <> 'Masala Dosa'");
+  await q("select tick()");
+  assert.equal((await one("select crash_active from settings")).crash_active, true, "one dish is still cheap");
+
+  // ...then that one too.
+  const dosa = await item("Masala Dosa"); // min 65, usual 90 → 5 orders
+  await order([{ item_id: dosa.id, quantity: 5 }]);
+  await q("select tick()");
+  assert.equal((await one("select crash_active from settings")).crash_active, false, "market recovered");
+});
+
+test("ending a crash in admin keeps the prices where customers took them", async () => {
+  await q("select start_crash()");
+  const roll = await item("Chicken Kathi Roll");
+  await order([{ item_id: roll.id, quantity: 2 }]); // 90 → 100
   await q("select end_crash()");
-  assert.equal(num((await item("Chicken Kathi Roll")).current_price), 120);
+  assert.equal((await one("select crash_active from settings")).crash_active, false);
+  assert.equal(num((await item("Chicken Kathi Roll")).current_price), 100);
+  assert.equal(num((await item("Masala Dosa")).current_price), 65);
 });
 
-test("reset puts every price back to base", async () => {
+test("reset puts every price back to base and ends a crash", async () => {
   const roll = await item("Chicken Kathi Roll");
   await order([{ item_id: roll.id, quantity: 4 }]);
-  await q("select start_crash(5)");
+  await q("select start_crash()");
   await q("select reset_prices()");
-  const rows = await q("select current_price, base_price, pre_crash_price from menu_items");
-  for (const r of rows) {
+  for (const r of await q("select current_price, base_price from menu_items")) {
     assert.equal(num(r.current_price), num(r.base_price));
-    assert.equal(r.pre_crash_price, null);
   }
-  assert.equal((await one("select crash_until from settings")).crash_until, null);
+  assert.equal((await one("select crash_active from settings")).crash_active, false);
 });
 
 test("editing min/max keeps the current price inside the new range", async () => {

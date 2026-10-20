@@ -1,18 +1,18 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Button, Card, ConfirmModal, Field, Toggle, inputBase, inputClass } from "./ui";
-import { PAGE_SIZES, formatCountdown, isCrashActive, pageSize } from "@/lib/market";
-import type { MarketSettings } from "@/lib/types";
+import { Button, Card, ConfirmModal, Field, Toggle, inputClass } from "./ui";
+import { PAGE_SIZES, isCrashActive, pageSize } from "@/lib/market";
+import type { MarketSettings, MenuItem } from "@/lib/types";
 import type { Run } from "./AdminApp";
 
 /** Pause / crash / demo / reset, and the market's numbers. */
-export function MarketTab({ settings, now, run }: { settings: MarketSettings | null; now: number; run: Run }) {
-  const [crashMinutes, setCrashMinutes] = useState("10");
+export function MarketTab({ settings, items, run }: { settings: MarketSettings | null; items: MenuItem[]; run: Run }) {
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmCrash, setConfirmCrash] = useState(false);
-  const crash = isCrashActive(settings, now);
-  const crashLeft = crash && settings?.crash_until ? Math.ceil((Date.parse(settings.crash_until) - now) / 1000) : 0;
+  const crash = isCrashActive(settings);
+  const onSale = items.filter((i) => i.is_active);
+  const stillLow = onSale.filter((i) => i.current_price < i.base_price).length;
   const market = (action: string, message: string, extra: Record<string, unknown> = {}) =>
     run("/api/admin/market", { body: { action, ...extra } }, message);
 
@@ -42,35 +42,23 @@ export function MarketTab({ settings, now, run }: { settings: MarketSettings | n
         </div>
       </Card>
 
-      <Card title="Market Crash ⚡" subtitle="Every dish drops to its lowest price for a while, then goes back to where it was.">
+      <Card
+        title="Market Crash ⚡"
+        subtitle="Every dish drops to its lowest price at once. No time limit: each order pushes prices back up as usual, and the crash ends by itself when every dish is back to its usual price."
+      >
         {crash ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-up/40 bg-up/10 px-4 py-3">
             <span className="font-display text-lg font-bold text-up">
-              Crash on · ends in <span className="tabular">{formatCountdown(Math.max(0, crashLeft))}</span>
+              Crash on · <span className="tabular">{stillLow}</span> of {onSale.length} dishes still below usual
             </span>
-            <div className="flex gap-2">
-              <Button onClick={() => market("crash", "Crash extended", { minutes: Number(crashMinutes) || 10 })}>+ {Number(crashMinutes) || 10} min</Button>
-              <Button variant="danger" onClick={() => market("end-crash", "Crash ended, prices restored")}>
-                End now
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-end gap-3">
-            <Field label="Length (minutes)">
-              <input
-                className={`${inputBase} w-32`}
-                type="number"
-                min={1}
-                max={240}
-                value={crashMinutes}
-                onChange={(e) => setCrashMinutes(e.target.value)}
-              />
-            </Field>
-            <Button variant="danger" onClick={() => setConfirmCrash(true)}>
-              Start Market Crash
+            <Button variant="danger" onClick={() => market("end-crash", "Crash ended. Prices stay where they are.")}>
+              End crash
             </Button>
           </div>
+        ) : (
+          <Button variant="danger" onClick={() => setConfirmCrash(true)}>
+            Start Market Crash
+          </Button>
         )}
       </Card>
 
@@ -85,7 +73,7 @@ export function MarketTab({ settings, now, run }: { settings: MarketSettings | n
         <p className="mt-3 text-xs text-faint">Keep at least one TV screen open while the demo runs; it also nudges the market along.</p>
       </Card>
 
-      <Card title="Reset prices" subtitle="Sets every dish back to its usual price and restarts all timers. Ends a crash if one is on.">
+      <Card title="Reset prices" subtitle="Sets every dish back to its usual price and restarts all timers. Also ends a crash.">
         <Button onClick={() => setConfirmReset(true)}>Reset all prices to usual</Button>
       </Card>
 
@@ -94,13 +82,13 @@ export function MarketTab({ settings, now, run }: { settings: MarketSettings | n
       <ConfirmModal
         open={confirmCrash}
         title="Start a Market Crash?"
-        message={`All prices drop to their minimum for ${Number(crashMinutes) || 10} minutes. The TVs show a big crash banner.`}
+        message="Every price drops to its minimum right now and the TVs turn red. Customers' orders then push prices back up, ₹5 at a time. The crash ends by itself once every dish is back to its usual price, or when you press End crash."
         confirmLabel="Start crash"
         danger
         onCancel={() => setConfirmCrash(false)}
         onConfirm={() => {
           setConfirmCrash(false);
-          market("crash", "Market Crash started!", { minutes: Math.round(Number(crashMinutes)) });
+          market("crash", "Market Crash started!");
         }}
       />
       <ConfirmModal

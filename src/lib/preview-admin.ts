@@ -34,12 +34,9 @@ export function runPreviewAdmin(path: string, options: Options): string | null {
     });
   } else if (path === "/api/admin/market") {
     switch (body.action) {
-      case "crash": {
-        const minutes = Number(body.minutes);
-        if (!Number.isInteger(minutes) || minutes < 1 || minutes > 240) return "Crash length must be 1–240 minutes.";
-        market.startCrash(minutes);
+      case "crash":
+        market.startCrash();
         break;
-      }
       case "end-crash":
         market.endCrash();
         break;

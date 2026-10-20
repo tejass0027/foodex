@@ -84,7 +84,7 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
     return () => clearInterval(id);
   }, [pageCount, rotateMs]);
 
-  const crash = isCrashActive(settings, now);
+  const crash = isCrashActive(settings);
   const gap = shownRows >= 4 ? "gap-[1.1rem]" : "gap-[1.5rem]";
 
   return (
@@ -146,8 +146,8 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
         </main>
       )}
 
-      {crash && settings?.crash_until ? (
-        <CrashBanner crashUntil={settings.crash_until} now={now} className="h-[6.5rem] shrink-0" />
+      {crash ? (
+        <CrashBanner items={market.items} className="h-[6.5rem] shrink-0" />
       ) : (
         <footer className="flex h-[5rem] shrink-0 items-center justify-between border-t border-line bg-panel/70 px-[3rem] text-[1.6rem] text-muted">
           <span>

@@ -20,7 +20,7 @@ export function RankingsBoard() {
   const now = useServerNow(market.serverOffset);
   const { settings } = market;
   const { lowest, highest } = rankings(market.items);
-  const crash = isCrashActive(settings, now);
+  const crash = isCrashActive(settings);
 
   return (
     <TvShell>
@@ -35,7 +35,7 @@ export function RankingsBoard() {
       />
 
       <AnimatePresence initial={false}>
-        {crash && settings?.crash_until && (
+        {crash && (
           <motion.div
             className="shrink-0 overflow-hidden"
             initial={{ height: 0 }}
@@ -43,7 +43,7 @@ export function RankingsBoard() {
             exit={{ height: 0 }}
             transition={{ duration: 0.6, ease: "easeOut" }}
           >
-            <CrashBanner crashUntil={settings.crash_until} now={now} className="h-[7.5rem]" />
+            <CrashBanner items={market.items} className="h-[7.5rem]" />
           </motion.div>
         )}
       </AnimatePresence>

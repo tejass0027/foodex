@@ -5,7 +5,6 @@ import { isPageSize } from "@/lib/market";
 
 type Body = {
   action: "pause" | "resume" | "reset" | "crash" | "end-crash" | "demo-on" | "demo-off" | "settings";
-  minutes?: number;
   settings?: { price_step?: number; decay_minutes?: number; gst_percent?: number; tv_rotate_seconds?: number; tv_page_size?: number };
 };
 
@@ -29,10 +28,7 @@ export async function POST(request: Request) {
       result = await supabase.rpc("reset_prices");
       break;
     case "crash":
-      if (!Number.isInteger(body.minutes) || !inRange(body.minutes, 1, 240)) {
-        return jsonError("Crash length must be 1–240 minutes.");
-      }
-      result = await supabase.rpc("start_crash", { p_minutes: body.minutes });
+      result = await supabase.rpc("start_crash");
       break;
     case "end-crash":
       result = await supabase.rpc("end_crash");

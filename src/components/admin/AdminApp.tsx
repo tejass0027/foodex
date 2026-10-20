@@ -122,7 +122,7 @@ export function AdminApp() {
         {tab === "overview" && <OverviewTab market={market} preview={market.preview} now={now} />}
         {tab === "menu" && <MenuTab items={market.items} run={run} />}
         {tab === "screens" && <ScreensTab items={market.items} settings={market.settings} run={run} />}
-        {tab === "market" && <MarketTab settings={market.settings} now={now} run={run} />}
+        {tab === "market" && <MarketTab settings={market.settings} items={market.items} run={run} />}
       </main>
 
       <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex justify-center px-4">

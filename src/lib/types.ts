@@ -20,7 +20,8 @@ export type MenuItem = {
 export type MarketSettings = {
   pricing_paused: boolean;
   demo_mode: boolean;
-  crash_until: string | null;
+  /** Market Crash on: prices were dropped to their minimum; no time limit. */
+  crash_active: boolean;
   price_step: number;
   decay_seconds: number;
   demo_decay_seconds: number;

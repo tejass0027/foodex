@@ -49,7 +49,7 @@ export function MarketHeader({ title, settings, connection, now, preview, size =
             Preview
           </span>
         )}
-        <MarketStatus settings={settings} now={now} tv={tv} />
+        <MarketStatus settings={settings} tv={tv} />
         <LiveDot connection={connection} tv={tv} />
         <Clock now={now} tv={tv} />
       </div>
@@ -57,8 +57,8 @@ export function MarketHeader({ title, settings, connection, now, preview, size =
   );
 }
 
-function MarketStatus({ settings, now, tv }: { settings: MarketSettings | null; now: number; tv: boolean }) {
-  const crash = isCrashActive(settings, now);
+function MarketStatus({ settings, tv }: { settings: MarketSettings | null; tv: boolean }) {
+  const crash = isCrashActive(settings);
   const [label, color] = crash
     ? ["Market Crash", "text-up border-up/50 bg-up/10"]
     : settings?.pricing_paused

@@ -80,10 +80,10 @@ export function BoardCard({ item, settings, now, history, layout = "large", show
           {layout === "dense" ? (
             <div className={`flex items-center justify-between gap-[0.6rem] ${s.countdown}`}>
               <InlineChange change={change} red={crash} className="text-[1em]" />
-              <DropCountdown item={item} settings={settings} now={now} short />
+              <DropCountdown item={item} settings={settings} now={now} short red={crash} />
             </div>
           ) : (
-            <DropCountdown item={item} settings={settings} now={now} className={s.countdown} />
+            <DropCountdown item={item} settings={settings} now={now} className={s.countdown} red={crash} />
           )}
         </div>
       </div>
@@ -118,7 +118,7 @@ export function BoardCard({ item, settings, now, history, layout = "large", show
             <span className="tabular font-display font-semibold text-text/85">{formatPrice(item.base_price)}</span>
           </span>
         </div>
-        <DropCountdown item={item} settings={settings} now={now} className="text-[clamp(1.5rem,4.3cqw,2.2rem)]" />
+        <DropCountdown item={item} settings={settings} now={now} className="text-[clamp(1.5rem,4.3cqw,2.2rem)]" red={crash} />
       </div>
     </div>
   );
