@@ -32,8 +32,33 @@ export function runPreviewAdmin(path: string, options: Options): string | null {
       tv_rotate_seconds: Math.round(s.tv_rotate_seconds),
       tv_page_size: s.tv_page_size,
     });
+  } else if (path === "/api/admin/market") {
+    switch (body.action) {
+      case "crash": {
+        const minutes = Number(body.minutes);
+        if (!Number.isInteger(minutes) || minutes < 1 || minutes > 240) return "Crash length must be 1–240 minutes.";
+        market.startCrash(minutes);
+        break;
+      }
+      case "end-crash":
+        market.endCrash();
+        break;
+      case "pause":
+      case "resume":
+        market.setPaused(body.action === "pause");
+        break;
+      case "demo-on":
+      case "demo-off":
+        market.setDemo(body.action === "demo-on");
+        break;
+      case "reset":
+        market.resetPrices();
+        break;
+      default:
+        return "Unknown action.";
+    }
   } else {
-    return "Pause, crash, reset and demo work once Supabase is connected (see README).";
+    return "That needs Supabase to be connected (see SETUP.md).";
   }
   return null;
 }

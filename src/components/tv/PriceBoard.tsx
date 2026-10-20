@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { MarketHeader } from "@/components/MarketHeader";
 import { BoardCard, type CardLayout } from "./BoardCard";
+import { CrashAlert } from "./CrashAlert";
 import { CrashBanner } from "./CrashBanner";
 import { TvLoading, TvShell } from "./TvShell";
 import { PAGE_GRID, boardPages, decaySeconds, formatPrice, isCrashActive, isPageSize, pageSize, sortForMenu, type BoardGroup } from "@/lib/market";
@@ -88,6 +89,7 @@ export function PriceBoard({ screen }: { screen: 1 | 2 | "all" }) {
 
   return (
     <TvShell>
+      <CrashAlert active={now ? crash : null} />
       <MarketHeader
         size="tv"
         title={screen === "all" ? "Live Prices · Full Menu" : `Live Prices · Screen ${screen}`}

@@ -39,7 +39,8 @@ export type MenuDef = Pick<
   MenuItem,
   "id" | "name" | "category" | "image_url" | "base_price" | "min_price" | "max_price" | "tv_screen" | "sort_order" | "is_active"
 >;
-type Saved = { items: MenuDef[]; settings?: Partial<MarketSettings> };
+/** resetAt changes whenever admin presses "Reset prices", so every tab resets its prices. */
+type Saved = { items: MenuDef[]; settings?: Partial<MarketSettings>; resetAt?: number };
 
 const DEFAULT_SETTINGS: MarketSettings = {
   pricing_paused: false,
@@ -81,6 +82,8 @@ function readSaved(): Saved | null {
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
+const isCrashOn = (settings: MarketSettings, now: number) => Boolean(settings.crash_until && Date.parse(settings.crash_until) > now);
+
 type Listener = () => void;
 
 export type PreviewSnapshot = {
@@ -101,6 +104,7 @@ class PreviewMarket {
   private timer: ReturnType<typeof setInterval> | null = null;
   private nextDemoAt = 0;
   private token = 0;
+  private resetAt = 0;
 
   constructor() {
     const now = Date.now();
@@ -129,13 +133,16 @@ class PreviewMarket {
       history.set(item.id, points);
     }
     this.snapshot = { items, history, settings };
+    this.resetAt = saved?.resetAt ?? 0;
 
     // Edits saved in another tab (e.g. admin) appear here too.
     if (typeof window !== "undefined") {
       window.addEventListener("storage", (e) => {
         if (e.key !== STORAGE_KEY) return;
         const next = readSaved();
-        this.applyMenu(next?.items ?? sampleDefs(), { ...DEFAULT_SETTINGS, ...next?.settings });
+        const reset = (next?.resetAt ?? 0) !== this.resetAt;
+        this.resetAt = next?.resetAt ?? 0;
+        this.applyMenu(next?.items ?? sampleDefs(), { ...DEFAULT_SETTINGS, ...next?.settings }, reset);
       });
     }
   }
@@ -150,26 +157,71 @@ class PreviewMarket {
     );
   }
 
-  private save(defs: MenuDef[], settings: MarketSettings) {
+  private save(defs: MenuDef[], settings: MarketSettings, reset = false) {
+    if (reset) this.resetAt = Date.now();
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: defs, settings } satisfies Saved));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: defs, settings, resetAt: this.resetAt } satisfies Saved));
     } catch {
       throw new Error("This browser has no room left for more photos. Try a smaller photo, or connect Supabase.");
     }
-    this.applyMenu(defs, settings);
+    this.applyMenu(defs, settings, reset);
   }
 
-  /** Puts edited dishes into the live market, keeping each current price (moved inside its new range). */
-  private applyMenu(defs: MenuDef[], settings: MarketSettings) {
-    const now = new Date().toISOString();
+  /**
+   * Puts edited dishes and rules into the live market, keeping each current price (moved inside
+   * its new range), and applies market events the same way the database does: crash start/end,
+   * resume after a pause, and reset.
+   */
+  private applyMenu(defs: MenuDef[], settings: MarketSettings, reset = false) {
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const before = this.snapshot.settings;
+    // A crash stays "open" (crash_until set) until it is ended, even after its time is up.
+    const crashStarts = isCrashOn(settings, nowMs) && !isCrashOn(before, nowMs);
+    const crashEnds = Boolean(before.crash_until) && !isCrashOn(settings, nowMs);
+    const restartTimers =
+      reset || crashStarts || crashEnds || (before.pricing_paused && !settings.pricing_paused) || before.demo_mode !== settings.demo_mode;
+
     const items = defs.map((def): MenuItem => {
       const old = this.snapshot.items.find((i) => i.id === def.id);
-      return old
+      let item: MenuItem = old
         ? { ...old, ...def, current_price: clamp(old.current_price, def.min_price, def.max_price) }
         : { ...def, current_price: def.base_price, last_sold_at: null, timer_started_at: now, pre_crash_price: null };
+      if (reset) {
+        item = { ...item, current_price: item.base_price, pre_crash_price: null };
+      } else if (crashStarts) {
+        // Market Crash: everything falls to its lowest price; remember where it was.
+        item = { ...item, pre_crash_price: item.pre_crash_price ?? item.current_price, current_price: item.min_price };
+      } else if (crashEnds) {
+        item = { ...item, current_price: clamp(item.pre_crash_price ?? item.current_price, item.min_price, item.max_price), pre_crash_price: null };
+      }
+      return restartTimers ? { ...item, timer_started_at: now } : item;
     });
     this.snapshot = { ...this.snapshot, settings };
     this.commit(items);
+  }
+
+  // Market controls (preview mode only; the database does the same on Supabase)
+
+  startCrash(minutes: number) {
+    // Starting again while a crash is on just moves its end time (prices stay at their minimum).
+    this.save(this.definitions(), { ...this.snapshot.settings, crash_until: new Date(Date.now() + minutes * 60_000).toISOString() });
+  }
+
+  endCrash() {
+    this.save(this.definitions(), { ...this.snapshot.settings, crash_until: null });
+  }
+
+  setPaused(paused: boolean) {
+    this.save(this.definitions(), { ...this.snapshot.settings, pricing_paused: paused });
+  }
+
+  setDemo(on: boolean) {
+    this.save(this.definitions(), { ...this.snapshot.settings, demo_mode: on });
+  }
+
+  resetPrices() {
+    this.save(this.definitions(), { ...this.snapshot.settings, crash_until: null }, true);
   }
 
   /** Adds a dish (no id) or changes some fields of an existing one. */
@@ -234,9 +286,17 @@ class PreviewMarket {
 
   private tick() {
     const now = Date.now();
-    const step = this.snapshot.settings.price_step;
+    const settings = this.snapshot.settings;
+    // A crash that has run out ends by itself and prices go back.
+    if (settings.crash_until && !isCrashOn(settings, now)) {
+      this.applyMenu(this.definitions(), { ...settings, crash_until: null });
+      return;
+    }
+    const step = settings.price_step;
+    const period = settings.demo_mode ? settings.demo_decay_seconds : settings.decay_seconds;
+    const frozen = settings.pricing_paused || isCrashOn(settings, now);
     const onSale = this.snapshot.items.filter((i) => i.is_active);
-    if (now >= this.nextDemoAt && onSale.length > 0) {
+    if (settings.demo_mode && now >= this.nextDemoAt && onSale.length > 0) {
       this.nextDemoAt = now + 3000 + Math.random() * 5000;
       // Like the database demo: bargains get picked more often.
       let pick = onSale[0];
@@ -249,12 +309,12 @@ class PreviewMarket {
     }
     const items = this.snapshot.items.map((item) => {
       const elapsed = (now - Date.parse(item.timer_started_at)) / 1000;
-      if (!item.is_active || elapsed < DECAY_SECONDS) return item;
-      const periods = Math.floor(elapsed / DECAY_SECONDS);
+      if (frozen || !item.is_active || elapsed < period) return item;
+      const periods = Math.floor(elapsed / period);
       return {
         ...item,
         current_price: Math.max(item.min_price, item.current_price - step * periods),
-        timer_started_at: new Date(Date.parse(item.timer_started_at) + periods * DECAY_SECONDS * 1000).toISOString(),
+        timer_started_at: new Date(Date.parse(item.timer_started_at) + periods * period * 1000).toISOString(),
       };
     });
     if (items.some((item, i) => item !== this.snapshot.items[i])) this.commit(items);
@@ -277,13 +337,15 @@ class PreviewMarket {
     if (changes.length) throw new PriceChangedError(changes);
 
     const now = new Date().toISOString();
+    // Prices are frozen while paused or during a crash, like in the database.
+    const frozen = this.snapshot.settings.pricing_paused || isCrashOn(this.snapshot.settings, Date.now());
     this.commit(
       this.snapshot.items.map((item) => {
         const sold = merged.get(item.id);
         if (!sold) return item;
         return {
           ...item,
-          current_price: Math.min(item.max_price, item.current_price + this.snapshot.settings.price_step * sold.quantity),
+          current_price: frozen ? item.current_price : Math.min(item.max_price, item.current_price + this.snapshot.settings.price_step * sold.quantity),
           last_sold_at: now,
           timer_started_at: now,
         };

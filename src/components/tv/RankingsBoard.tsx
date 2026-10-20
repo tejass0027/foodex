@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { FoodImage } from "@/components/FoodImage";
 import { MarketHeader } from "@/components/MarketHeader";
 import { RollingPrice } from "@/components/RollingPrice";
+import { CrashAlert } from "./CrashAlert";
 import { CrashBanner } from "./CrashBanner";
 import { Ticker } from "./Ticker";
 import { TvLoading, TvShell } from "./TvShell";
@@ -23,6 +24,7 @@ export function RankingsBoard() {
 
   return (
     <TvShell>
+      <CrashAlert active={now ? crash : null} />
       <MarketHeader
         size="tv"
         title="Market Movers"

@@ -134,8 +134,10 @@ Protected by its own password, separate from the staff password.
 **Market controls**
 - **Pause live pricing**: freezes all prices; orders still work.
 - **Market Crash ⚡**: every dish drops to its lowest price for as many minutes as you choose.
-  All TVs show a big red "MARKET CRASH" banner with a countdown. When it ends, prices go back to
-  where they were. Great for a happy hour or a slow afternoon.
+  The moment it starts, every TV flashes a full-screen **"MARKET CRASH 📉"** alert with falling
+  arrows while all the prices roll down to their minimum. Then a red banner counts down until the
+  crash ends, and prices go back to exactly where they were. While the crash is on, orders don't
+  push prices up. Great for a happy hour or a slow afternoon.
 - **Demo mode**: pretend customers order every few seconds and prices drop every minute. Use it
   to show FoodEx to other restaurant owners. Demo orders never reach the kitchen and don't count
   in your sales.
@@ -170,8 +172,8 @@ the customer if a price changed in the meantime.
 
 **Can I try it before going live?**
 Yes. Without any setup, FoodEx runs in **preview mode** with 18 sample dishes and a simulated
-market, so every screen works right away. You can even edit dishes and photos. In preview mode,
-changes are kept only on that one computer.
+market, so every screen works right away. You can even edit dishes and photos, and try a Market
+Crash, pause or reset from admin. In preview mode, changes are kept only on that one computer.
 
 ---
 
